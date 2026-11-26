@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { fetchTodayQueueItems } from "@/app/(tenant)/app/queue/actions";
+import { fetchTodayQueueItems, toPublicQueueItem } from "@/lib/queue/today";
+import { safeEqual } from "@/lib/security";
 import { QueueTvDisplay } from "@/components/queue/QueueTvDisplay";
 
 export async function generateMetadata({
@@ -67,20 +68,14 @@ export default async function PublicQueueDisplayPage({
   }
 
   // Enforce secret key to protect patient queue and dental chair info from unauthorized public viewing
-  if (!key || !tenant.tvDisplaySecret || key !== tenant.tvDisplaySecret) {
+  if (!safeEqual(key, tenant.tvDisplaySecret)) {
     return <PrivateTvNoticeScreen tenantName={tenant.name} />;
   }
 
   const items = await fetchTodayQueueItems(tenant.id);
 
-  // Privacy sanitization for public waiting room screen: mask phone numbers and hide medical flags
-  const sanitizedItems = items.map((i) => ({
-    ...i,
-    patientPhone: i.patientPhone
-      ? `${i.patientPhone.slice(0, 3)}****${i.patientPhone.slice(-4)}`
-      : "",
-    allergyFlags: [],
-  }));
+  // Privacy sanitization for public waiting room screen: no phone, card, notes, fees or medical flags
+  const sanitizedItems = items.map(toPublicQueueItem);
 
   return (
     <QueueTvDisplay

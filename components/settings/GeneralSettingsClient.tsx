@@ -213,7 +213,7 @@ export default function GeneralSettingsClient({ tenant, initialLogoUrl }: Props)
                 <span>{logoKey ? "Change Chamber Logo" : "Upload Chamber Logo"}</span>
                 <input
                   type="file"
-                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  accept="image/png,image/jpeg,image/webp"
                   onChange={handleLogoUpload}
                   disabled={isUploadingLogo}
                   className="hidden"
@@ -247,7 +247,7 @@ export default function GeneralSettingsClient({ tenant, initialLogoUrl }: Props)
                   <strong>File Size:</strong> Maximum <strong>5 MB</strong>.
                 </li>
                 <li>
-                  <strong>Formats:</strong> <strong>PNG</strong> (transparent background strongly recommended for crisp high-DPI print reproduction), <strong>SVG</strong>, <strong>JPG</strong>, or <strong>WEBP</strong>.
+                  <strong>Formats:</strong> <strong>PNG</strong> (transparent background strongly recommended for crisp high-DPI print reproduction), <strong>JPG</strong>, or <strong>WEBP</strong>.
                 </li>
               </ul>
             </div>

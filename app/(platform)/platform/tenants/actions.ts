@@ -1,5 +1,6 @@
 "use server";
 
+import { tempPasswordProblem } from "@/lib/temp-password";
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin, invalidateSession } from "@/lib/session";
 import { createClinicWithMasterCatalog } from "@/lib/clinic/create-clinic";
@@ -26,7 +27,7 @@ export async function createClinicAction(formData: FormData): Promise<{
 
   const adminName = (formData.get("adminName") as string || "").trim();
   const adminEmail = (formData.get("adminEmail") as string || "").toLowerCase().trim();
-  const adminPassword = (formData.get("adminPassword") as string || "").trim() || "ClinicAdmin123!";
+  const adminPassword = (formData.get("adminPassword") as string || "").trim();
   const adminIsDoctor = formData.get("adminIsDoctor") === "on";
   const adminDoctorTitle = (formData.get("adminDoctorTitle") as string || "").trim() || undefined;
   const adminDoctorSpecialty = (formData.get("adminDoctorSpecialty") as string || "").trim() || undefined;
@@ -48,6 +49,10 @@ export async function createClinicAction(formData: FormData): Promise<{
   }
   if (!adminName) {
     return { error: "Administrator Full Name is required." };
+  }
+  const adminPwProblem = tempPasswordProblem(adminPassword);
+  if (adminPwProblem) {
+    return { error: adminPwProblem };
   }
   if (!adminEmail) {
     return { error: "Administrator Email Address is required." };

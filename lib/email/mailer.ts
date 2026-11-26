@@ -1,6 +1,19 @@
 import nodemailer from "nodemailer";
 import { env } from "@/lib/env";
 import { formatBdt } from "@/lib/utils";
+import { escapeHtml } from "@/lib/security";
+
+/** Recursively HTML-escapes every string in template data (names, notes, addresses...). */
+function escapeData<T>(value: T): T {
+  if (typeof value === "string") return escapeHtml(value) as unknown as T;
+  if (Array.isArray(value)) return value.map((v) => escapeData(v)) as unknown as T;
+  if (value && typeof value === "object" && !(value instanceof Date)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[k] = escapeData(v);
+    return out as T;
+  }
+  return value;
+}
 
 let transporter: nodemailer.Transporter | null = null;
 
@@ -103,6 +116,7 @@ export function renderPatientWelcomeHtml(data: {
   clinicPhone?: string;
   clinicAddress?: string;
 }) {
+  data = escapeData(data);
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1C1C1E; line-height: 1.6; border: 1px solid #E4E4E7; border-radius: 12px;">
       ${renderEmailHeader(data.clinicName, data.clinicLogoUrl)}
@@ -131,6 +145,7 @@ export function renderDueReminderHtml(data: {
   clinicLogoUrl?: string;
   clinicPhone?: string;
 }) {
+  data = escapeData(data);
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #1C1C1E; line-height: 1.6; border: 1px solid #E4E4E7; border-radius: 12px;">
       ${renderEmailHeader(data.clinicName, data.clinicLogoUrl)}
@@ -160,6 +175,7 @@ export function renderAppointmentReminderHtml(data: {
   appointmentCode: string;
   is24h: boolean;
 }) {
+  data = escapeData(data);
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #1C1C1E; line-height: 1.6; border: 1px solid #E4E4E7; border-radius: 12px;">
       ${renderEmailHeader(data.clinicName, data.clinicLogoUrl)}
@@ -184,6 +200,7 @@ export function renderPasswordResetHtml(data: {
   userName: string;
   resetUrl: string;
 }) {
+  data = escapeData(data);
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1C1C1E; line-height: 1.6; border: 1px solid #E4E4E7; border-radius: 12px;">
       <h2 style="color: #2A5CAA; border-bottom: 2px solid #E4E4E7; padding-bottom: 12px;">Oris Dental EMR</h2>
@@ -213,6 +230,7 @@ export function renderAppointmentConfirmationHtml(data: {
   appointmentCode: string;
   isConfirmed: boolean;
 }) {
+  data = escapeData(data);
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1C1C1E; line-height: 1.6; border: 1px solid #E4E4E7; border-radius: 12px;">
       ${renderEmailHeader(data.clinicName, data.clinicLogoUrl)}
@@ -257,6 +275,7 @@ export function renderPaymentReceiptHtml(data: {
   paymentMethod: string;
   paymentStatus: "PAID" | "PARTIALLY PAID" | "DUE";
 }) {
+  data = escapeData(data);
   const isPaidInFull = data.dueAmount <= 0;
 
   return `
@@ -377,6 +396,7 @@ export function renderBroadcastAnnouncementHtml(data: {
   title: string;
   message: string;
 }) {
+  data = escapeData(data);
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1C1C1E; line-height: 1.6; border: 1px solid #E4E4E7; border-radius: 12px;">
       <h2 style="color: #2A5CAA; border-bottom: 2px solid #E4E4E7; padding-bottom: 12px;">Oris Platform Notification</h2>

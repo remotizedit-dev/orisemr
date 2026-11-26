@@ -1,5 +1,6 @@
 "use client";
 
+import { generateTempPassword } from "@/lib/temp-password";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -98,7 +99,7 @@ export default function DoctorsClient({
   // Add doctor form state
   const [addName, setAddName] = useState("");
   const [addEmail, setAddEmail] = useState("");
-  const [addPassword, setAddPassword] = useState("Doctor12345!");
+  const [addPassword, setAddPassword] = useState(() => generateTempPassword());
   const [addTitle, setAddTitle] = useState("Dr.");
   const [addSpecialty, setAddSpecialty] = useState("General Dental Surgeon");
   const [addDegrees, setAddDegrees] = useState("BDS");
@@ -126,7 +127,7 @@ export default function DoctorsClient({
   function openAddModal() {
     setAddName("");
     setAddEmail("");
-    setAddPassword("Doctor12345!");
+    setAddPassword(generateTempPassword());
     setAddTitle("Dr.");
     setAddSpecialty("General Dental Surgeon");
     setAddDegrees("BDS");

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { generateTempPassword } from "@/lib/temp-password";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -26,6 +27,11 @@ export default function NewTenantPage() {
   const [shortCode, setShortCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Random per-clinic temporary password (generated client-side after mount to avoid hydration mismatch)
+  const [adminPassword, setAdminPassword] = useState("");
+  useEffect(() => {
+    setAdminPassword(generateTempPassword());
+  }, []);
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -294,7 +300,10 @@ export default function NewTenantPage() {
               <input
                 type="text"
                 name="adminPassword"
-                defaultValue="ClinicAdmin123!"
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                minLength={10}
+                required
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm font-mono focus:outline-none focus:border-[#2A5CAA]"
               />
             </div>

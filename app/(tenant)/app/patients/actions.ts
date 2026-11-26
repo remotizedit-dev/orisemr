@@ -15,6 +15,33 @@ import {
 import { normalizeBdPhone, formatDoctorName } from "@/lib/utils";
 
 import { sendEmailInBackground, renderPatientWelcomeHtml } from "@/lib/email/mailer";
+import { can } from "@/lib/permissions";
+import { canDoctorAccessPatient } from "@/lib/patient-privacy";
+
+const ATTACHMENT_KINDS = ["patient_photo", "xray", "intraoral_photo", "report", "document", "other"] as const;
+type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
+
+/**
+ * Ensures the patient exists in this tenant and, in ISOLATED mode, that a pure doctor
+ * is allowed to see them. Throws a generic error otherwise (no enumeration).
+ */
+async function assertPatientAccess(
+  tenant: { id: string; doctorPatientVisibilityMode?: string | null },
+  user: { id: string; role: string; isDoctor?: boolean | null },
+  patientId: string
+) {
+  if (!patientId || typeof patientId !== "string") throw new Error("Patient not found");
+  const [p] = await db
+    .select({ id: schema.patients.id, assignedDoctorId: schema.patients.assignedDoctorId })
+    .from(schema.patients)
+    .where(and(eq(schema.patients.tenantId, tenant.id), eq(schema.patients.id, patientId)))
+    .limit(1);
+  if (!p) throw new Error("Patient not found");
+  const ok = await canDoctorAccessPatient(tenant, user, patientId, p.assignedDoctorId);
+  if (!ok) {
+    throw new Error("Access Denied: This patient is not assigned to you under your chamber's privacy settings.");
+  }
+}
 
 export async function checkDuplicatePhoneAction(phone: string) {
   const { tenant } = await requireClinicStaff();
@@ -174,16 +201,37 @@ export async function uploadPatientReportAction(formData: FormData) {
   const { tenant, user } = await requireClinicStaff();
 
   const patientId = formData.get("patientId") as string;
-  const kind = (formData.get("kind") as any) || "report";
-  const title = (formData.get("title") as string)?.trim() || "Clinical Document";
+  const rawKind = (formData.get("kind") as string) || "report";
+  const kind: AttachmentKind = (ATTACHMENT_KINDS as readonly string[]).includes(rawKind)
+    ? (rawKind as AttachmentKind)
+    : "report";
+  const title = ((formData.get("title") as string)?.trim() || "Clinical Document").slice(0, 200);
   const prescriptionId = (formData.get("prescriptionId") as string) || undefined;
   const file = formData.get("file") as File;
 
   if (!patientId) {
     throw new Error("Patient ID is required");
   }
-  if (!file || file.size === 0) {
+  if (!file || typeof file.arrayBuffer !== "function" || file.size === 0) {
     throw new Error("Please select or capture a valid file to upload");
+  }
+
+  // Patient must belong to this clinic (and be visible to this doctor in ISOLATED mode)
+  await assertPatientAccess(tenant, user, patientId);
+
+  if (prescriptionId) {
+    const [rx] = await db
+      .select({ id: schema.prescriptions.id })
+      .from(schema.prescriptions)
+      .where(
+        and(
+          eq(schema.prescriptions.tenantId, tenant.id),
+          eq(schema.prescriptions.id, prescriptionId),
+          eq(schema.prescriptions.patientId, patientId)
+        )
+      )
+      .limit(1);
+    if (!rx) throw new Error("Prescription not found");
   }
 
   // 1. Convert File to Buffer
@@ -245,7 +293,8 @@ export async function uploadPatientReportAction(formData: FormData) {
 }
 
 export async function getPatientAttachmentsAction(patientId: string) {
-  const { tenant } = await requireClinicStaff();
+  const { tenant, user } = await requireClinicStaff();
+  await assertPatientAccess(tenant, user, patientId);
   const { getFileUrl } = await import("@/lib/s3");
 
   const rows = await db
@@ -295,6 +344,7 @@ export async function deletePatientAttachmentAction(attachmentId: string) {
   if (!existing) {
     throw new Error("Attachment not found or already deleted");
   }
+  await assertPatientAccess(tenant, user, existing.patientId);
 
   await db
     .update(schema.attachments)
@@ -319,7 +369,11 @@ export async function deletePatientAttachmentAction(attachmentId: string) {
 }
 
 export async function getPatientProfileHistoryAction(patientId: string) {
-  const { tenant } = await requireClinicStaff();
+  const { tenant, user } = await requireClinicStaff();
+  if (!can({ role: user.role as any, isDoctor: user.isDoctor }, "view_clinical_notes")) {
+    throw new Error("You do not have permission to view clinical history.");
+  }
+  await assertPatientAccess(tenant, user, patientId);
   const { getFileUrl } = await import("@/lib/s3");
 
   const [patient, prescriptions, appointments, invoices, attachments] = await Promise.all([
@@ -470,7 +524,8 @@ export interface UpdatePatientInput {
 }
 
 export async function getPatientForEditAction(patientId: string) {
-  const { tenant } = await requireClinicStaff();
+  const { tenant, user } = await requireClinicStaff();
+  await assertPatientAccess(tenant, user, patientId);
 
   const [patient] = await db
     .select()
@@ -841,6 +896,9 @@ export async function getTenantDoctorsAction() {
 
 export async function deletePatientAction(patientId: string) {
   const { tenant, user } = await requireClinicStaff();
+  if (!can({ role: user.role as any, isDoctor: user.isDoctor }, "delete_patient")) {
+    throw new Error("Only clinic administrators can delete patients.");
+  }
 
   // Verify patient exists and belongs to tenant
   const [existing] = await db

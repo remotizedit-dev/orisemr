@@ -1,5 +1,6 @@
 "use server";
 
+import { tempPasswordProblem } from "@/lib/temp-password";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
@@ -99,12 +100,13 @@ export async function uploadClinicLogoAction(formData: FormData) {
     throw new Error("Logo file must be smaller than 5 MB");
   }
 
-  const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/svg+xml"];
+  // SVG is not allowed: it can carry script and would be served from our file domain.
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
   if (!allowedTypes.includes(file.type)) {
-    throw new Error("Logo must be a JPG, PNG, WebP, or SVG image");
+    throw new Error("Logo must be a JPG, PNG, or WebP image");
   }
 
-  const { uploadMedicalFile, getFileUrl } = await import("@/lib/s3");
+  const { uploadMedicalFile, getFileUrl, LOGO_UPLOAD_TYPES } = await import("@/lib/s3");
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
 
@@ -112,7 +114,8 @@ export async function uploadClinicLogoAction(formData: FormData) {
     tenant.slug,
     `logo_${file.name}`,
     buffer,
-    file.type
+    file.type,
+    { isPublic: true, allowedTypes: LOGO_UPLOAD_TYPES }
   );
 
   await db
@@ -392,11 +395,14 @@ export async function addDoctorAction(input: AddDoctorInput) {
     throw new Error("A user with this email already exists on the platform");
   }
 
+  const pwProblem = tempPasswordProblem(input.password);
+  if (pwProblem) throw new Error(pwProblem);
+
   const authRes = await auth.api.signUpEmail({
     body: {
       name: input.name.trim(),
       email: cleanEmail,
-      password: input.password || "Doctor12345!",
+      password: input.password as string,
     },
   });
 
@@ -633,11 +639,14 @@ export async function addStaffAction(input: AddStaffInput) {
     throw new Error("A user with this email already exists on the platform");
   }
 
+  const pwProblem = tempPasswordProblem(input.password);
+  if (pwProblem) throw new Error(pwProblem);
+
   const authRes = await auth.api.signUpEmail({
     body: {
       name: input.name.trim(),
       email: cleanEmail,
-      password: input.password || "Staff12345!",
+      password: input.password as string,
     },
   });
 

@@ -3,7 +3,7 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { requireClinicStaff } from "@/lib/session";
 import { QueueBoard } from "@/components/queue/QueueBoard";
-import { fetchTodayQueueItems } from "./actions";
+import { fetchTodayQueueItems } from "@/lib/queue/today";
 
 export const metadata = {
   title: "Live Queue",

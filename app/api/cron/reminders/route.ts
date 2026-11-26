@@ -3,11 +3,12 @@ import { and, eq, isNull, inArray, sql, lte, gte } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { env } from "@/lib/env";
+import { safeEqual } from "@/lib/security";
 
 export async function GET(req: NextRequest) {
   // Verify Cron Secret
   const authHeader = req.headers.get("authorization");
-  if (authHeader !== `Bearer ${env.CRON_SECRET}`) {
+  if (!safeEqual(authHeader, `Bearer ${env.CRON_SECRET}`)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

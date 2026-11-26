@@ -7,6 +7,7 @@ import * as schema from "@/db/schema";
 import { requireClinicStaff } from "@/lib/session";
 import { generateRecordCode } from "@/lib/barcode/codes";
 import { canDoctorAccessPatient } from "@/lib/patient-privacy";
+import { can } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 
 export interface PrescriptionItemInput {
@@ -389,7 +390,7 @@ export async function savePrescriptionAction(input: SavePrescriptionInput) {
 }
 
 export async function getPrescriptionDetailsAction(prescriptionId: string) {
-  const { tenant } = await requireClinicStaff();
+  const { tenant, user } = await requireClinicStaff();
 
   const [prescription] = await db
     .select({
@@ -435,6 +436,9 @@ export async function getPrescriptionDetailsAction(prescriptionId: string) {
     .limit(1);
 
   if (!prescription) {
+    throw new Error("Prescription not found");
+  }
+  if (!(await canDoctorAccessPatient(tenant, user, prescription.patientId))) {
     throw new Error("Prescription not found");
   }
 
@@ -536,7 +540,13 @@ export async function updatePrescriptionDetailsAction(
 }
 
 export async function getPatientClinicalHistoryAction(patientId: string) {
-  const { tenant } = await requireClinicStaff();
+  const { tenant, user } = await requireClinicStaff();
+  if (!can({ role: user.role as any, isDoctor: user.isDoctor }, "view_clinical_notes")) {
+    throw new Error("You do not have permission to view clinical history.");
+  }
+  if (!(await canDoctorAccessPatient(tenant, user, patientId))) {
+    throw new Error("Access Denied: This patient is not assigned to you.");
+  }
 
   const rxRows = await db
     .select({
@@ -621,6 +631,12 @@ export async function logSessionNotesAction(input: {
   sessionFeeBdt?: number;
 }) {
   const { tenant, user } = await requireClinicStaff();
+  if (!can({ role: user.role as any, isDoctor: user.isDoctor }, "write_prescription")) {
+    throw new Error("Only doctors can log clinical session notes.");
+  }
+  if (!(await canDoctorAccessPatient(tenant, user, input.patientId))) {
+    throw new Error("Access Denied: This patient is not assigned to you.");
+  }
 
   const cleanNotes = input.sessionNotes.trim();
   const cleanFee =

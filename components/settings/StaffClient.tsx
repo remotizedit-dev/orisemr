@@ -1,5 +1,6 @@
 "use client";
 
+import { generateTempPassword } from "@/lib/temp-password";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -46,7 +47,7 @@ export default function StaffClient({ initialStaff }: Props) {
   // Add staff form state
   const [addName, setAddName] = useState("");
   const [addEmail, setAddEmail] = useState("");
-  const [addPassword, setAddPassword] = useState("Staff12345!");
+  const [addPassword, setAddPassword] = useState(() => generateTempPassword());
   const [addPhone, setAddPhone] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -74,7 +75,7 @@ export default function StaffClient({ initialStaff }: Props) {
       const res = await addStaffAction({
         name: addName.trim(),
         email: addEmail.trim(),
-        password: addPassword || "Staff12345!",
+        password: addPassword,
         phone: addPhone.trim() || undefined,
       });
 
@@ -83,7 +84,7 @@ export default function StaffClient({ initialStaff }: Props) {
         setShowAddModal(false);
         setAddName("");
         setAddEmail("");
-        setAddPassword("Staff12345!");
+        setAddPassword(generateTempPassword());
         setAddPhone("");
         router.refresh();
       }

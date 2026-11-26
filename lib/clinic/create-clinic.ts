@@ -1,3 +1,4 @@
+import { tempPasswordProblem } from "@/lib/temp-password";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -296,12 +297,14 @@ export async function createClinicWithMasterCatalog(input: CreateClinicInput) {
   // 14. Create Admin User using Better Auth
   let adminUserId: string | null = null;
   if (cleanEmail) {
+    const pwProblem = tempPasswordProblem(input.adminPassword);
+    if (pwProblem) throw new Error(pwProblem);
     try {
       const authResult = await auth.api.signUpEmail({
         body: {
           name: input.adminName.trim(),
           email: cleanEmail,
-          password: input.adminPassword || "ClinicAdmin123!",
+          password: input.adminPassword as string,
         },
       });
 

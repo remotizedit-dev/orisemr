@@ -10,13 +10,9 @@ const nextConfig: NextConfig = {
       static: 180, // 3 minutes for static content
     },
   },
+  // next/image is not used; an empty allow-list stops /_next/image acting as an open proxy.
   images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "**",
-      },
-    ],
+    remotePatterns: [],
   },
   async headers() {
     return [
@@ -32,6 +28,10 @@ const nextConfig: NextConfig = {
             value: "nosniff",
           },
           {
+            key: "Strict-Transport-Security",
+            value: "max-age=63072000; includeSubDomains",
+          },
+          {
             key: "Referrer-Policy",
             value: "strict-origin-when-cross-origin",
           },
@@ -43,11 +43,15 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
+              // unsafe-eval only in dev (React Refresh). unsafe-inline stays until nonce-based CSP is added.
+              `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : ""}`,
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data: https:",
               "connect-src 'self' https: wss:",
+              "object-src 'none'",
+              "base-uri 'self'",
+              "form-action 'self'",
               "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
               "child-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
               "frame-ancestors 'self'",

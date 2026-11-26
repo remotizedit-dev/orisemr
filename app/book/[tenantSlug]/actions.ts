@@ -15,28 +15,31 @@ import {
   sendEmailInBackground,
   renderAppointmentConfirmationHtml,
 } from "@/lib/email/mailer";
+import { z } from "zod";
+import { rateLimit } from "@/lib/cache";
+import { getClientIp } from "@/lib/security";
 
-// In-memory sliding window rate limiter for public booking
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function checkPublicBookingRateLimit(clientKey: string): boolean {
-  const now = Date.now();
-  const windowMs = 5 * 60 * 1000; // 5 minutes
-  const maxAttempts = 12;
-
-  const current = rateLimitMap.get(clientKey);
-  if (!current || now > current.resetAt) {
-    rateLimitMap.set(clientKey, { count: 1, resetAt: now + windowMs });
-    return true;
-  }
-
-  if (current.count >= maxAttempts) {
-    return false;
-  }
-
-  current.count += 1;
-  return true;
+async function clientIp(): Promise<string> {
+  return getClientIp(await headers());
 }
+
+const submitSchema = z.object({
+  tenantId: z.string().regex(UUID_RE),
+  tenantShortCode: z.string().max(20).optional().default(""),
+  date: z.string().regex(DATE_RE),
+  time: z.string().regex(/^\d{1,2}:\d{2}$/),
+  doctorId: z.string().regex(UUID_RE),
+  serviceIds: z.array(z.string().regex(UUID_RE)).min(1).max(10),
+  isExistingPatient: z.boolean(),
+  cardNumber: z.string().trim().max(40).optional(),
+  phone: z.string().trim().min(1).max(20),
+  name: z.string().trim().max(100).optional(),
+  email: z.union([z.string().trim().email().max(200), z.literal("")]).optional(),
+  notes: z.string().max(1000).optional(),
+});
 
 export async function getPublicAvailableSlots(
   tenantId: string,
@@ -45,6 +48,12 @@ export async function getPublicAvailableSlots(
   doctorId: string = "any"
 ) {
   if (!serviceIds || serviceIds.length === 0 || !dateStr) return [];
+  if (!UUID_RE.test(String(tenantId)) || !DATE_RE.test(String(dateStr))) return [];
+  if (!Array.isArray(serviceIds) || serviceIds.length > 10 || !serviceIds.every((s) => UUID_RE.test(String(s)))) return [];
+  if (doctorId !== "any" && !UUID_RE.test(String(doctorId))) return [];
+  if (!(await rateLimit(`pub-slots:${await clientIp()}`, 120, 60))) {
+    throw new Error("Too many requests. Please wait a moment and try again.");
+  }
 
   // 1. Resolve target weekday (0..6)
   const [year, month, day] = dateStr.split("-").map(Number);
@@ -68,13 +77,15 @@ export async function getPublicAvailableSlots(
       .where(
         and(
           eq(schema.services.tenantId, tenantId),
-          inArray(schema.services.id, serviceIds)
+          inArray(schema.services.id, serviceIds),
+          eq(schema.services.bookableOnline, true),
+          eq(schema.services.isActive, true)
         )
       ),
     db
       .select()
       .from(schema.tenants)
-      .where(eq(schema.tenants.id, tenantId))
+      .where(and(eq(schema.tenants.id, tenantId), eq(schema.tenants.status, "active")))
       .limit(1),
     db
       .select()
@@ -174,8 +185,16 @@ export async function lookupPublicPatientByCard(
   cardNumber: string,
   phone?: string
 ) {
-  if (!cardNumber || !cardNumber.trim()) {
+  if (!cardNumber || !cardNumber.trim() || cardNumber.length > 40 || !UUID_RE.test(String(tenantId))) {
     return { found: false, verified: false };
+  }
+
+  // Throttle card/phone guessing: per IP, and per card regardless of IP.
+  const ip = await clientIp();
+  const okIp = await rateLimit(`pub-card-ip:${ip}`, 15, 15 * 60);
+  const okCard = await rateLimit(`pub-card:${tenantId}:${cardNumber.trim()}`, 8, 15 * 60);
+  if (!okIp || !okCard) {
+    throw new Error("Too many lookups. Please wait 15 minutes or call the chamber.");
   }
 
   const cleanCard = cardNumber.trim();
@@ -226,7 +245,12 @@ export interface SubmitPublicBookingInput {
   notes?: string;
 }
 
-export async function submitPublicBooking(input: SubmitPublicBookingInput) {
+export async function submitPublicBooking(rawInput: SubmitPublicBookingInput) {
+  const parsed = submitSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new Error("Some booking details are invalid. Please check the form and try again.");
+  }
+  const input = parsed.data;
   const normPhone = normalizeBdPhone(input.phone);
 
   let patientId: string | null = null;
@@ -236,14 +260,12 @@ export async function submitPublicBooking(input: SubmitPublicBookingInput) {
   let isAutoConfirmed = false;
   let finalAssignedCardNumber: string | null = null;
 
-  // Enforce rate limiting
-  const reqHeaders = await headers();
-  const clientIp =
-    reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    reqHeaders.get("x-real-ip") ||
-    "client";
-
-  if (!checkPublicBookingRateLimit(`${clientIp}:${input.tenantId}`)) {
+  // Enforce rate limiting (shared across serverless instances via Redis)
+  const ip = await clientIp();
+  const okIp = await rateLimit(`pub-book:${ip}:${input.tenantId}`, 12, 5 * 60);
+  // Clinic-wide ceiling so a botnet cannot flood one chamber's calendar
+  const okTenant = await rateLimit(`pub-book-tenant:${input.tenantId}`, 200, 60 * 60);
+  if (!okIp || !okTenant) {
     throw new Error(
       "Too many booking attempts. Please wait a few minutes before trying again."
     );
@@ -252,10 +274,39 @@ export async function submitPublicBooking(input: SubmitPublicBookingInput) {
   const [tenant] = await db
     .select()
     .from(schema.tenants)
-    .where(eq(schema.tenants.id, input.tenantId))
+    .where(and(eq(schema.tenants.id, input.tenantId), eq(schema.tenants.status, "active")))
     .limit(1);
 
   if (!tenant) throw new Error("Chamber not found");
+
+  // Respect the public_booking feature toggle (same rule as the booking page)
+  const [feature] = await db
+    .select({
+      platformEnabled: schema.tenantFeatures.platformEnabled,
+      tenantEnabled: schema.tenantFeatures.tenantEnabled,
+    })
+    .from(schema.tenantFeatures)
+    .where(
+      and(
+        eq(schema.tenantFeatures.tenantId, tenant.id),
+        eq(schema.tenantFeatures.featureKey, "public_booking")
+      )
+    )
+    .limit(1);
+  if (feature && (!feature.platformEnabled || !feature.tenantEnabled)) {
+    throw new Error("Online booking is currently disabled for this chamber.");
+  }
+
+  // Re-check the slot on the server: the doctor must belong to this chamber, the
+  // services must be bookable online, and the time must still be free.
+  const freeSlots = await getPublicAvailableSlots(input.tenantId, input.date, input.serviceIds, input.doctorId);
+  const wantedTime = input.time.padStart(5, "0");
+  const slotOk = freeSlots.some(
+    (s: { time: string; doctorId: string }) => s.time.padStart(5, "0") === wantedTime && s.doctorId === input.doctorId
+  );
+  if (!slotOk) {
+    throw new Error("That time slot is no longer available. Please pick another time.");
+  }
 
   // Enforce public booking window on server
   const dhakaTodayStr = getDhakaTodayStr();
@@ -336,7 +387,9 @@ export async function submitPublicBooking(input: SubmitPublicBookingInput) {
     .where(
       and(
         eq(schema.services.tenantId, input.tenantId),
-        inArray(schema.services.id, input.serviceIds)
+        inArray(schema.services.id, input.serviceIds),
+        eq(schema.services.bookableOnline, true),
+        eq(schema.services.isActive, true)
       )
     );
 
@@ -430,7 +483,7 @@ export async function submitPublicBooking(input: SubmitPublicBookingInput) {
       .returning();
 
     const seq = counter.nextValue - 1;
-    const appointmentCode = generateRecordCode("APT", input.tenantShortCode, seq);
+    const appointmentCode = generateRecordCode("APT", tenant.shortCode, seq);
 
     const [apt] = await tx
       .insert(schema.appointments)

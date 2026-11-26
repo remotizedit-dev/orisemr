@@ -3,6 +3,7 @@ import { and, eq, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { env } from "@/lib/env";
+import { safeEqual, escapeHtml } from "@/lib/security";
 import {
   sendEmail,
   renderDueReminderHtml,
@@ -12,7 +13,7 @@ import {
 export async function GET(req: NextRequest) {
   // Verify Cron Secret
   const authHeader = req.headers.get("authorization");
-  if (authHeader !== `Bearer ${env.CRON_SECRET}`) {
+  if (!safeEqual(authHeader, `Bearer ${env.CRON_SECRET}`)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
       } else if (item.templateKey === "appointment_reminder") {
         htmlContent = renderAppointmentReminderHtml(payload);
       } else {
-        htmlContent = `<p>${payload?.message || "Notification from Oris Dental EMR"}</p>`;
+        htmlContent = `<p>${escapeHtml(payload?.message || "Notification from Oris Dental EMR")}</p>`;
       }
 
       await sendEmail({

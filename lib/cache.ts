@@ -242,3 +242,47 @@ export async function getOrSetCache<T>(
   }
   return fresh;
 }
+
+const memoryRateLimits = new Map<string, { count: number; resetAt: number }>();
+
+/**
+ * Fixed-window rate limiter. Uses Redis (shared across all serverless instances) when
+ * configured, otherwise falls back to per-instance memory. Returns true if allowed.
+ */
+export async function rateLimit(key: string, max: number, windowSeconds: number): Promise<boolean> {
+  const fullKey = `rl:${key}`;
+
+  const upstash = getUpstashClient();
+  if (upstash) {
+    try {
+      const count = await upstash.incr(fullKey);
+      if (count === 1) await upstash.expire(fullKey, windowSeconds);
+      return count <= max;
+    } catch (err: any) {
+      console.warn(`[RateLimit] Upstash error for "${key}":`, err.message);
+    }
+  }
+
+  const ioRedis = getIORedisClient();
+  if (ioRedis) {
+    try {
+      const count = await ioRedis.incr(fullKey);
+      if (count === 1) await ioRedis.expire(fullKey, windowSeconds);
+      return count <= max;
+    } catch (err: any) {
+      console.warn(`[RateLimit] IORedis error for "${key}":`, err.message);
+    }
+  }
+
+  const now = Date.now();
+  const current = memoryRateLimits.get(fullKey);
+  if (!current || now > current.resetAt) {
+    memoryRateLimits.set(fullKey, { count: 1, resetAt: now + windowSeconds * 1000 });
+    if (memoryRateLimits.size > 5000) {
+      for (const [k, v] of memoryRateLimits) if (now > v.resetAt) memoryRateLimits.delete(k);
+    }
+    return true;
+  }
+  current.count += 1;
+  return current.count <= max;
+}

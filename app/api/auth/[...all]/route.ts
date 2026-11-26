@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { toNextJsHandler } from "better-auth/next-js";
 import { NextRequest, NextResponse } from "next/server";
+import { invalidateSession } from "@/lib/session";
 
 const { GET: betterAuthGet, POST: betterAuthPost } = toNextJsHandler(auth.handler);
 
@@ -13,8 +14,24 @@ export async function GET(req: NextRequest) {
   return betterAuthGet(req);
 }
 
+// Accounts are only created server-side (clinic onboarding, Settings > Staff/Doctors),
+// which calls auth.api directly and never goes through this HTTP route. Public
+// self-registration and self-service profile edits are therefore closed here.
+const BLOCKED_POST_PATHS = ["/sign-up", "/update-user", "/change-email", "/delete-user"];
+
 export async function POST(req: NextRequest) {
   const url = new URL(req.url);
+
+  const subPath = url.pathname.replace(/^\/api\/auth/, "");
+  if (BLOCKED_POST_PATHS.some((p) => subPath === p || subPath.startsWith(`${p}/`))) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  // Drop this instance's cached copy of the session immediately on logout
+  if (url.pathname.endsWith("/sign-out")) {
+    const match = (req.headers.get("cookie") || "").match(/better-auth\.session_token=([^;]+)/);
+    if (match) invalidateSession(decodeURIComponent(match[1].trim()));
+  }
 
   // If a browser native form posts to /sign-out (application/x-www-form-urlencoded)
   if (url.pathname.endsWith("/sign-out")) {

@@ -72,10 +72,22 @@ export async function revokeAllSessionsAction(targetUserId?: string): Promise<{
 
   // If revoking another user's sessions, verify administrative privileges
   if (targetUserId && targetUserId !== context.user.id) {
-    const isPrivileged =
-      context.user.role === "SUPER_ADMIN" || context.user.role === "TENANT_ADMIN";
-    if (!isPrivileged) {
+    const isSuperAdmin = context.user.role === "SUPER_ADMIN" && context.user.tenantId === null;
+    const isTenantAdmin = context.user.role === "TENANT_ADMIN" && Boolean(context.user.tenantId);
+    if (!isSuperAdmin && !isTenantAdmin) {
       return { success: false, error: "Unauthorized to revoke another user's sessions." };
+    }
+
+    // Tenant admins may only act on users of their own clinic, and never on a super admin.
+    if (!isSuperAdmin) {
+      const [target] = await db
+        .select({ tenantId: schema.users.tenantId, role: schema.users.role })
+        .from(schema.users)
+        .where(eq(schema.users.id, targetUserId))
+        .limit(1);
+      if (!target || target.tenantId !== context.user.tenantId || target.role === "SUPER_ADMIN") {
+        return { success: false, error: "User not found." };
+      }
     }
   }
 

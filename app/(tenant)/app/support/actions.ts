@@ -1,5 +1,6 @@
 "use server";
 
+import { escapeHtml } from "@/lib/security";
 import { requireClinicStaff } from "@/lib/session";
 import { sendEmail } from "@/lib/email/mailer";
 import { formatDhakaDate } from "@/lib/utils";
@@ -121,8 +122,8 @@ export async function sendSupportRequestAction(
               ${catConfig.label}
             </span>
           </div>
-          <h1>${userSubject ? userSubject : `New Support Ticket from ${user.name}`}</h1>
-          <p>${tenant.name} (${tenant.shortCode}) · ${nowDhaka}</p>
+          <h1>${escapeHtml(userSubject || `New Support Ticket from ${user.name}`)}</h1>
+          <p>${escapeHtml(tenant.name)} (${tenant.shortCode}) · ${nowDhaka}</p>
         </div>
 
         <div class="body">
@@ -130,15 +131,15 @@ export async function sendSupportRequestAction(
           <div class="meta-grid">
             <div class="meta-item">
               <span class="meta-label">Submitted By</span>
-              <span class="meta-val">${user.name} (${user.role})</span>
+              <span class="meta-val">${escapeHtml(user.name)} (${user.role})</span>
             </div>
             <div class="meta-item">
               <span class="meta-label">User Email</span>
-              <span class="meta-val"><a href="mailto:${user.email}" style="color: #2A5CAA;">${user.email}</a></span>
+              <span class="meta-val"><a href="mailto:${escapeHtml(user.email)}" style="color: #2A5CAA;">${escapeHtml(user.email)}</a></span>
             </div>
             <div class="meta-item">
               <span class="meta-label">Clinic Name</span>
-              <span class="meta-val">${tenant.name}</span>
+              <span class="meta-val">${escapeHtml(tenant.name)}</span>
             </div>
             <div class="meta-item">
               <span class="meta-label">Clinic ID / Slug</span>
@@ -146,7 +147,7 @@ export async function sendSupportRequestAction(
             </div>
             <div class="meta-item" style="grid-column: span 2;">
               <span class="meta-label">Active Page / Path</span>
-              <span class="meta-val" style="font-family: monospace; font-size: 12px; color: #2A5CAA;">${currentPath}</span>
+              <span class="meta-val" style="font-family: monospace; font-size: 12px; color: #2A5CAA;">${escapeHtml(currentPath)}</span>
             </div>
           </div>
 
@@ -161,7 +162,7 @@ export async function sendSupportRequestAction(
                 <div class="section-title">Attached Screenshot</div>
                 <div style="margin-bottom: 16px;">
                   <span class="attachment-tag">
-                    📎 ${attachments[0]?.filename || "screenshot.png"} (${(attachments[0]?.content.length / 1024).toFixed(1)} KB attached)
+                    📎 ${escapeHtml(attachments[0]?.filename || "screenshot.png")} (${(attachments[0]?.content.length / 1024).toFixed(1)} KB attached)
                   </span>
                 </div>
               `
@@ -170,7 +171,7 @@ export async function sendSupportRequestAction(
         </div>
 
         <div class="footer">
-          Replying directly to this email will reply to <strong>${user.email}</strong>.
+          Replying directly to this email will reply to <strong>${escapeHtml(user.email)}</strong>.
           <br/>
           Oris EMR Platform Automated Help Desk
         </div>

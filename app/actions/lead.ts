@@ -3,6 +3,11 @@
 import { db } from "@/db";
 import { systemSettings } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { headers } from "next/headers";
+import { rateLimit } from "@/lib/cache";
+import { getClientIp } from "@/lib/security";
+
+const clip = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 export interface LeadSubmissionPayload {
   name: string;
@@ -27,15 +32,23 @@ export async function submitDemoLead(
   payload: LeadSubmissionPayload
 ): Promise<LeadSubmissionResult> {
   try {
-    const trimmedName = (payload.name || "").trim();
-    const trimmedPhone = (payload.phone || "").trim();
-    const trimmedArea = (payload.chamberArea || "").trim();
+    const trimmedName = clip(payload?.name, 100);
+    const trimmedPhone = clip(payload?.phone, 20);
+    const trimmedArea = clip(payload?.chamberArea, 120);
 
-    if (!trimmedPhone || trimmedPhone.length < 8) {
+    if (!trimmedPhone || !/^\+?[0-9 -]{8,20}$/.test(trimmedPhone)) {
       return {
         success: false,
         message: "অনুগ্রহ করে একটি সঠিক মোবাইল নম্বর লিখুন।",
       };
+    }
+
+    // Anti-spam: per IP and global caps (shared across instances via Redis)
+    const ip = getClientIp(await headers());
+    const okIp = await rateLimit(`lead-ip:${ip}`, 5, 60 * 60);
+    const okGlobal = await rateLimit("lead-global", 100, 60 * 60);
+    if (!okIp || !okGlobal) {
+      return { success: false, message: "অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।" };
     }
 
     const timestamp = new Date().toISOString();
@@ -44,10 +57,10 @@ export async function submitDemoLead(
       name: trimmedName || "Doctor",
       phone: trimmedPhone,
       chamberArea: trimmedArea || "N/A",
-      source: payload.source || "landing_lead_form",
-      utmSource: payload.utmSource || null,
-      utmCampaign: payload.utmCampaign || null,
-      utmMedium: payload.utmMedium || null,
+      source: clip(payload?.source, 50) || "landing_lead_form",
+      utmSource: clip(payload?.utmSource, 100) || null,
+      utmCampaign: clip(payload?.utmCampaign, 100) || null,
+      utmMedium: clip(payload?.utmMedium, 100) || null,
       createdAt: timestamp,
       status: "NEW",
     };
@@ -69,6 +82,10 @@ export async function submitDemoLead(
       }
     }
 
+    // Same phone already waiting: do not let repeats push older leads out of the list
+    if (leadsList.some((l) => l.phone === trimmedPhone && l.status === "NEW")) {
+      return { success: true, message: "ধন্যবাদ! আমাদের টিম দ্রুত আপনার সাথে যোগাযোগ করবে।" };
+    }
     leadsList.unshift(newLead);
 
     // Keep the most recent 1000 leads
@@ -91,7 +108,7 @@ export async function submitDemoLead(
         },
       });
 
-    console.log(`[submitDemoLead] Received new demo request from ${trimmedPhone} (${trimmedName})`);
+    console.log("[submitDemoLead] Received new demo request");
 
     return {
       success: true,

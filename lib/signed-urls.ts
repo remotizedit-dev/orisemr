@@ -1,11 +1,13 @@
 import crypto from "crypto";
 
 function getSecretKey(): string {
-  return (
-    process.env.BETTER_AUTH_SECRET ||
-    process.env.AUTH_SECRET ||
-    "oris-emr-default-signed-link-secret-2026"
-  );
+  const secret = process.env.BETTER_AUTH_SECRET || process.env.AUTH_SECRET;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") {
+    // Never sign or accept links with a publicly known key.
+    throw new Error("BETTER_AUTH_SECRET is not configured");
+  }
+  return "oris-emr-dev-only-signed-link-secret";
 }
 
 /**

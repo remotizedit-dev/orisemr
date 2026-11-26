@@ -8,6 +8,7 @@ import { requireClinicStaff } from "@/lib/session";
 import { generateRecordCode } from "@/lib/barcode/codes";
 import { canDoctorAccessPatient } from "@/lib/patient-privacy";
 import { logAudit } from "@/lib/audit";
+import { can } from "@/lib/permissions";
 
 export interface RecordPaymentInput {
   invoiceId: string;
@@ -588,6 +589,9 @@ export async function sendDueReminderEmailAction(invoiceId: string) {
 
 export async function voidInvoiceAction(invoiceId: string, voidReason: string) {
   const { tenant, user } = await requireClinicStaff();
+  if (!can({ role: user.role as any, isDoctor: user.isDoctor }, "void_invoice")) {
+    throw new Error("Only clinic administrators can void invoices.");
+  }
 
   if (!voidReason || voidReason.trim().length === 0) {
     throw new Error("A reason is required to void an invoice.");

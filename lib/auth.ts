@@ -3,6 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { env } from "@/lib/env";
+import { rateLimit } from "@/lib/cache";
 
 import { sendEmailInBackground, renderPasswordResetHtml } from "@/lib/email/mailer";
 
@@ -22,8 +23,9 @@ export const auth = betterAuth({
     "https://orisemr.com",
     "https://www.orisemr.com",
     "https://*.orisemr.com",
-    "https://*.vercel.app",
-    "http://localhost:3000",
+    // NOTE: no "https://*.vercel.app" wildcard: anyone can host a site there.
+    // This deployment's own preview/production URLs are added below from VERCEL_URL.
+    ...(process.env.NODE_ENV !== "production" ? ["http://localhost:3000"] : []),
     ...(env.BETTER_AUTH_URL ? [env.BETTER_AUTH_URL] : []),
     ...(env.NEXT_PUBLIC_APP_URL ? [env.NEXT_PUBLIC_APP_URL] : []),
     ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
@@ -31,8 +33,32 @@ export const auth = betterAuth({
       ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
       : []),
   ],
+  // Login / reset brute-force protection. Counters live in Redis (Upstash) so the limit
+  // is shared across all Vercel serverless instances; without Redis it falls back to memory.
+  rateLimit: {
+    enabled: true,
+    customStorage: {
+      consume: async (key: string, rule: { window: number; max: number }) => {
+        const allowed = await rateLimit(`auth:${key}`, rule.max, rule.window);
+        return { allowed, retryAfter: allowed ? null : rule.window };
+      },
+    } as any,
+    window: 60,
+    max: 100,
+    customRules: {
+      "/sign-in/email": { window: 300, max: 10 },
+      "/request-password-reset": { window: 900, max: 5 },
+      "/forget-password": { window: 900, max: 5 },
+      "/reset-password": { window: 900, max: 10 },
+      "/change-password": { window: 300, max: 10 },
+    },
+  },
   advanced: {
     useSecureCookies: process.env.NODE_ENV === "production",
+    ipAddress: {
+      // Vercel sets x-real-ip / x-forwarded-for from the real client connection
+      ipAddressHeaders: ["x-real-ip", "x-forwarded-for"],
+    },
     crossSubDomainCookies: {
       enabled: true,
     },
@@ -90,34 +116,42 @@ export const auth = betterAuth({
       phone: {
         type: "string",
         required: false,
+        input: false,
       },
       doctorTitle: {
         type: "string",
         required: false,
+        input: false,
       },
       doctorDegrees: {
         type: "string",
         required: false,
+        input: false,
       },
       doctorSpecialty: {
         type: "string",
         required: false,
+        input: false,
       },
       doctorRegNo: {
         type: "string",
         required: false,
+        input: false,
       },
       signatureKey: {
         type: "string",
         required: false,
+        input: false,
       },
       calendarColor: {
         type: "string",
         required: false,
+        input: false,
       },
       sortOrder: {
         type: "number",
         required: false,
+        input: false,
         defaultValue: 0,
       },
     },

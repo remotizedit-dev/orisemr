@@ -30,7 +30,9 @@ const sessionMemoryCache =
   globalForSession.sessionMemoryCache ?? new Map<string, CachedSessionEntry>();
 globalForSession.sessionMemoryCache = sessionMemoryCache;
 
-const SESSION_CACHE_TTL_MS = 45 * 1000; // 45 seconds in-memory TTL
+// Short TTL: per-instance cache, so a revoke / disable / logout can lag by at most this long
+// on other serverless instances.
+const SESSION_CACHE_TTL_MS = 15 * 1000;
 
 function extractSessionToken(cookieHeader: string | null): string | null {
   if (!cookieHeader) return null;

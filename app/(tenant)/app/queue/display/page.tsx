@@ -1,5 +1,5 @@
 import { requireClinicStaff } from "@/lib/session";
-import { fetchTodayQueueItems } from "../actions";
+import { fetchTodayQueueItems } from "@/lib/queue/today";
 import { QueueTvDisplay } from "@/components/queue/QueueTvDisplay";
 
 export default async function StaffQueueDisplayPage() {
