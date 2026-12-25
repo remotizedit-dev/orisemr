@@ -21,6 +21,8 @@ import { getClientIp } from "@/lib/security";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// better-auth user ids are random text, not UUIDs.
+const USER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 async function clientIp(): Promise<string> {
   return getClientIp(await headers());
@@ -31,7 +33,7 @@ const submitSchema = z.object({
   tenantShortCode: z.string().max(20).optional().default(""),
   date: z.string().regex(DATE_RE),
   time: z.string().regex(/^\d{1,2}:\d{2}$/),
-  doctorId: z.string().regex(UUID_RE),
+  doctorId: z.string().regex(USER_ID_RE),
   serviceIds: z.array(z.string().regex(UUID_RE)).min(1).max(10),
   isExistingPatient: z.boolean(),
   cardNumber: z.string().trim().max(40).optional(),
@@ -50,7 +52,7 @@ export async function getPublicAvailableSlots(
   if (!serviceIds || serviceIds.length === 0 || !dateStr) return [];
   if (!UUID_RE.test(String(tenantId)) || !DATE_RE.test(String(dateStr))) return [];
   if (!Array.isArray(serviceIds) || serviceIds.length > 10 || !serviceIds.every((s) => UUID_RE.test(String(s)))) return [];
-  if (doctorId !== "any" && !UUID_RE.test(String(doctorId))) return [];
+  if (doctorId !== "any" && !USER_ID_RE.test(String(doctorId))) return [];
   if (!(await rateLimit(`pub-slots:${await clientIp()}`, 120, 60))) {
     throw new Error("Too many requests. Please wait a moment and try again.");
   }
