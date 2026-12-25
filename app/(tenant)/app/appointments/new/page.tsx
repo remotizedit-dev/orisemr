@@ -105,12 +105,14 @@ export default async function NewAppointmentPage({ searchParams }: Props) {
     <NewAppointmentClient
       doctors={doctors}
       services={services}
-      chairs={chairs}
+      chairs={tenant.enableChairManagement ? chairs : []}
       initialPatientId={initialPatient?.id}
       initialPatientName={initialPatient?.name}
       initialPatientCard={initialPatient?.cardNumber}
       initialServices={initialServices}
       initialSlots={initialSlots}
+      specialty={tenant.specialty}
+      enableChairManagement={tenant.enableChairManagement}
     />
   );
 }

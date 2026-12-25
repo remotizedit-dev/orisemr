@@ -258,7 +258,7 @@ export function TenantMobileNav({
                   </span>
                   <span className="text-xs text-[#4B5563] uppercase font-semibold block truncate">
                     {userRole === "TENANT_ADMIN" ? "Admin" : userRole}{" "}
-                    {isDoctor && "• Dentist"}
+                    {isDoctor && "• Doctor"}
                   </span>
                 </div>
               </div>

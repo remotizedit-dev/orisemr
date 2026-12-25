@@ -11,6 +11,7 @@ import { getOrSetCache } from "@/lib/cache";
 import { ShieldAlert } from "lucide-react";
 import { canDoctorAccessPatient } from "@/lib/patient-privacy";
 import { getFileUrl } from "@/lib/s3";
+import { getSpecialtyDefinition } from "@/lib/specialties";
 
 /**
  * Cache chamber clinical catalogs (medicines, dosage patterns, timings, durations, advice, quick texts)
@@ -406,12 +407,17 @@ export default async function NewPrescriptionPage({
           logoKey: tenant.logoKey,
           logoUrl: tenant.logoKey ? getFileUrl(tenant.logoKey) : null,
           rxPrintLetterhead: tenant.rxPrintLetterhead,
+          specialty: tenant.specialty,
+          enableToothChart: tenant.enableToothChart,
+          enableChairManagement: tenant.enableChairManagement,
         }}
         doctor={{
           name: user.name,
           doctorTitle: user.doctorTitle || "Dr.",
-          doctorDegrees: user.doctorDegrees || "BDS",
-          doctorSpecialty: user.doctorSpecialty || "Dental Surgeon",
+          doctorDegrees:
+            user.doctorDegrees || getSpecialtyDefinition(tenant.specialty).defaultDegrees,
+          doctorSpecialty:
+            user.doctorSpecialty || getSpecialtyDefinition(tenant.specialty).practitionerTitle,
           doctorRegNo: user.doctorRegNo || "BMDC-Reg",
         }}
       />

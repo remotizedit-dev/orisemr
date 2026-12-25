@@ -25,6 +25,7 @@ import {
   searchPatientsForBookingAction,
 } from "@/app/(tenant)/app/appointments/actions";
 import { QuickRegisterPatientModal } from "@/components/patients/QuickRegisterPatientModal";
+import { getSpecialtyDefinition } from "@/lib/specialties";
 
 interface Doctor {
   id: string;
@@ -59,6 +60,8 @@ interface Props {
     endTime: string;
     doctorId: string;
   }[];
+  specialty?: string | null;
+  enableChairManagement?: boolean;
 }
 
 interface PatientMatch {
@@ -78,8 +81,11 @@ export default function NewAppointmentClient({
   initialPatientCard,
   initialServices,
   initialSlots,
+  specialty = "dental",
+  enableChairManagement = true,
 }: Props) {
   const router = useRouter();
+  const specDef = getSpecialtyDefinition(specialty);
 
   // Patient state
   const [patientQuery, setPatientQuery] = useState(initialPatientName || "");
@@ -434,7 +440,7 @@ export default function NewAppointmentClient({
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#1C1C1E] uppercase tracking-wider flex items-center gap-1.5">
                 <Stethoscope className="w-3.5 h-3.5 text-[#2A5CAA]" />
-                <span>2. Select Dental Procedures</span>
+                <span>2. Select {specDef.servicePluralLabel}</span>
               </span>
               <span className="text-xs font-semibold text-[#6B7280]">
                 Duration:{" "}
@@ -449,7 +455,7 @@ export default function NewAppointmentClient({
                 type="text"
                 value={procedureSearchQuery}
                 onChange={(e) => setProcedureSearchQuery(e.target.value)}
-                placeholder="Search procedures by name or category (e.g. Veneer, Scaling, Whitening)..."
+                placeholder="Search services or consultations by name..."
                 className="w-full pl-9 pr-8 py-2 text-xs bg-white border border-[#E4E4E7] rounded-xl text-[#1C1C1E] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#2A5CAA] focus:ring-2 focus:ring-[#2A5CAA]/20 transition"
               />
               {procedureSearchQuery && (
@@ -466,7 +472,7 @@ export default function NewAppointmentClient({
 
             {filteredServices.length === 0 ? (
               <div className="py-6 text-center text-xs text-[#6B7280]">
-                No dental procedures match &quot;{procedureSearchQuery}&quot;
+                No services match &quot;{procedureSearchQuery}&quot;
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
@@ -604,14 +610,16 @@ export default function NewAppointmentClient({
             {/* Doctor Picker */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-[#6B7280]">
-                Attending Dentist
+                Attending {specialty === "dental" ? "Dentist" : "Doctor"}
               </label>
               <select
                 value={selectedDoctorId}
                 onChange={(e) => setSelectedDoctorId(e.target.value)}
                 className="w-full px-3 py-2 text-xs font-medium border border-[#E4E4E7] rounded-xl outline-none focus:border-[#2A5CAA] bg-white"
               >
-                <option value="any">Any Available Dentist (Auto)</option>
+                <option value="any">
+                  Any Available {specialty === "dental" ? "Dentist" : "Doctor"} (Auto)
+                </option>
                 {doctors.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
@@ -620,24 +628,26 @@ export default function NewAppointmentClient({
               </select>
             </div>
 
-            {/* Chair Picker */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[#6B7280]">
-                Dental Chair
-              </label>
-              <select
-                value={selectedChairId}
-                onChange={(e) => setSelectedChairId(e.target.value)}
-                className="w-full px-3 py-2 text-xs font-medium border border-[#E4E4E7] rounded-xl outline-none focus:border-[#2A5CAA] bg-white"
-              >
-                <option value="">Auto Assign / Any Chair</option>
-                {chairs.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {/* Chair / Room Picker - shown only when Chair Management is active */}
+            {enableChairManagement && chairs.length > 0 && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#6B7280]">
+                  {specDef.unitLabel}
+                </label>
+                <select
+                  value={selectedChairId}
+                  onChange={(e) => setSelectedChairId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs font-medium border border-[#E4E4E7] rounded-xl outline-none focus:border-[#2A5CAA] bg-white"
+                >
+                  <option value="">Auto Assign / Any {specDef.unitLabel}</option>
+                  {chairs.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {/* Notes */}
             <div className="space-y-1.5">

@@ -97,6 +97,13 @@ export const medicineFormEnum = pgEnum("medicine_form", [
   "gel",
   "paste",
   "ointment",
+  "cream",
+  "lotion",
+  "shampoo",
+  "inhaler",
+  "spray",
+  "suppository",
+  "sachet",
   "mouthwash",
   "toothpaste",
   "injection",
@@ -109,6 +116,8 @@ export const formGroupEnum = pgEnum("form_group", [
   "mouthwash",
   "topical",
   "toothpaste",
+  "inhaler",
+  "drops",
   "any",
 ]);
 

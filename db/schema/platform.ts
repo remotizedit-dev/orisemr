@@ -27,6 +27,8 @@ export const tenants = pgTable("tenants", {
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
   shortCode: text("short_code").notNull().unique(),
+  specialty: text("specialty").default("dental").notNull(),
+  enableToothChart: boolean("enable_tooth_chart").default(true).notNull(),
   status: tenantStatusEnum("status").default("active").notNull(),
   suspendedReason: text("suspended_reason"),
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),

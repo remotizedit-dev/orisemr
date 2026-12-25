@@ -53,6 +53,8 @@ export function PrescriptionViewModal({
     prescription: any;
     items: any[];
     adviceList: any[];
+    enableToothChart?: boolean;
+    specialty?: string;
   } | null>(null);
 
   // Editable Form State
@@ -430,7 +432,7 @@ export function PrescriptionViewModal({
                           type="text"
                           value={diagnosis}
                           onChange={(e) => setDiagnosis(e.target.value)}
-                          placeholder="e.g. Irreversible pulpitis..."
+                          placeholder="e.g. Provisional clinical diagnosis..."
                           className="w-full p-2.5 rounded-xl border border-[#E4E4E7] bg-white text-xs font-medium focus:outline-none focus:border-[#2A5CAA]"
                         />
                       ) : (
@@ -450,7 +452,7 @@ export function PrescriptionViewModal({
                           type="text"
                           value={investigations}
                           onChange={(e) => setInvestigations(e.target.value)}
-                          placeholder="e.g. IOPA X-Ray, OPG..."
+                          placeholder="e.g. CBC, ECG, RBS, X-Ray..."
                           className="w-full p-2.5 rounded-xl border border-[#E4E4E7] bg-white text-xs font-medium focus:outline-none focus:border-[#2A5CAA]"
                         />
                       ) : (
@@ -461,29 +463,33 @@ export function PrescriptionViewModal({
                     </div>
                   </div>
 
-                  {/* Right: Affected Teeth & Follow-up */}
+                  {/* Right: Affected Teeth (only if tooth chart enabled or teeth recorded) & Follow-up */}
                   <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E4E4E7] space-y-4 flex flex-col justify-between">
-                    <div>
-                      <span className="text-xs font-black uppercase text-[#4B5563] tracking-wider block mb-2">
-                        Affected Tooth Chart (FDI)
-                      </span>
-                      {data.prescription.toothCodes && data.prescription.toothCodes.length > 0 ? (
-                        <div className="flex flex-wrap gap-2">
-                          {data.prescription.toothCodes.map((tooth: string) => (
-                            <span
-                              key={tooth}
-                              className="px-2.5 py-1 bg-[#EBF2FC] text-[#2A5CAA] font-mono font-black text-xs rounded-lg border border-[#2A5CAA]/20 shadow-2xs"
-                            >
-                              Tooth {tooth}
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-xs text-[#8E8E93] italic">No specific tooth recorded</p>
-                      )}
-                    </div>
+                    {(data.enableToothChart !== false ||
+                      (data.prescription.toothCodes &&
+                        data.prescription.toothCodes.length > 0)) && (
+                      <div>
+                        <span className="text-xs font-black uppercase text-[#4B5563] tracking-wider block mb-2">
+                          Affected Tooth Chart (FDI)
+                        </span>
+                        {data.prescription.toothCodes && data.prescription.toothCodes.length > 0 ? (
+                          <div className="flex flex-wrap gap-2">
+                            {data.prescription.toothCodes.map((tooth: string) => (
+                              <span
+                                key={tooth}
+                                className="px-2.5 py-1 bg-[#EBF2FC] text-[#2A5CAA] font-mono font-black text-xs rounded-lg border border-[#2A5CAA]/20 shadow-2xs"
+                              >
+                                Tooth {tooth}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-[#8E8E93] italic">No specific tooth recorded</p>
+                        )}
+                      </div>
+                    )}
 
-                    <div className="pt-3 border-t border-[#E4E4E7]">
+                    <div className={data.enableToothChart !== false || (data.prescription.toothCodes && data.prescription.toothCodes.length > 0) ? "pt-3 border-t border-[#E4E4E7]" : ""}>
                       <span className="text-xs font-bold text-[#6B7280] block mb-1">
                         Next Follow-up Visit
                       </span>

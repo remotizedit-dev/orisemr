@@ -468,6 +468,8 @@ export async function getPrescriptionDetailsAction(prescriptionId: string) {
     prescription,
     items,
     adviceList,
+    enableToothChart: tenant.enableToothChart,
+    specialty: tenant.specialty,
   };
 }
 
@@ -496,7 +498,7 @@ export async function updatePrescriptionDetailsAction(
 
   if (!canPrescribe) {
     throw new Error(
-      "Access Denied: Only clinical dentists or clinic administrators are authorized to edit prescriptions. Staff accounts do not have prescription editing privileges."
+      "Access Denied: Only clinical doctors or clinic administrators are authorized to edit prescriptions. Staff accounts do not have prescription editing privileges."
     );
   }
 

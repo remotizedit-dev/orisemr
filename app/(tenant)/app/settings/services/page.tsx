@@ -26,7 +26,7 @@ export default async function SettingsServicesPage() {
 
   return (
     <div className="w-full">
-      <ServicesClient initialServices={services} />
+      <ServicesClient initialServices={services} specialty={tenant.specialty} />
     </div>
   );
 }

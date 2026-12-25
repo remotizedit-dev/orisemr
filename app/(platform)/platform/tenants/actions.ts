@@ -21,6 +21,10 @@ export async function createClinicAction(formData: FormData): Promise<{
   const name = (formData.get("name") as string || "").trim();
   const slug = (formData.get("slug") as string || "").toLowerCase().trim();
   const shortCode = (formData.get("shortCode") as string || "").toUpperCase().trim();
+  const specialty = (formData.get("specialty") as string || "dental").trim();
+  const enableToothChartRaw = formData.get("enableToothChart");
+  const enableToothChart =
+    enableToothChartRaw !== null ? enableToothChartRaw === "on" || enableToothChartRaw === "true" : undefined;
   const phone = (formData.get("phone") as string || "").trim() || undefined;
   const email = (formData.get("email") as string || "").trim() || undefined;
   const address = (formData.get("address") as string || "").trim() || undefined;
@@ -30,6 +34,7 @@ export async function createClinicAction(formData: FormData): Promise<{
   const adminPassword = (formData.get("adminPassword") as string || "").trim();
   const adminIsDoctor = formData.get("adminIsDoctor") === "on";
   const adminDoctorTitle = (formData.get("adminDoctorTitle") as string || "").trim() || undefined;
+  const adminDoctorDegrees = (formData.get("adminDoctorDegrees") as string || "").trim() || undefined;
   const adminDoctorSpecialty = (formData.get("adminDoctorSpecialty") as string || "").trim() || undefined;
   const adminDoctorRegNo = (formData.get("adminDoctorRegNo") as string || "").trim() || undefined;
 
@@ -97,6 +102,8 @@ export async function createClinicAction(formData: FormData): Promise<{
       name,
       slug,
       shortCode,
+      specialty,
+      enableToothChart,
       phone,
       email,
       address,
@@ -105,6 +112,7 @@ export async function createClinicAction(formData: FormData): Promise<{
       adminPassword,
       adminIsDoctor,
       adminDoctorTitle,
+      adminDoctorDegrees,
       adminDoctorSpecialty,
       adminDoctorRegNo,
       planName,
@@ -122,6 +130,8 @@ export async function createClinicAction(formData: FormData): Promise<{
         name,
         slug,
         shortCode,
+        specialty: result.tenant.specialty,
+        enableToothChart: result.tenant.enableToothChart,
         phone,
         email,
         address,
@@ -230,6 +240,8 @@ export interface UpdateTenantDetailsInput {
   name: string;
   slug: string;
   shortCode: string;
+  specialty?: string;
+  enableToothChart?: boolean;
   phone?: string | null;
   email?: string | null;
   address?: string | null;
@@ -371,6 +383,10 @@ export async function updateTenantDetailsAction(input: UpdateTenantDetailsInput)
           name: cleanName,
           slug: cleanSlug,
           shortCode: cleanShortCode,
+          ...(input.specialty ? { specialty: input.specialty } : {}),
+          ...(input.enableToothChart !== undefined
+            ? { enableToothChart: input.enableToothChart }
+            : {}),
           phone: cleanPhone,
           email: cleanEmail,
           address: cleanAddress,

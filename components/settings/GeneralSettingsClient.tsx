@@ -29,6 +29,7 @@ import {
   uploadClinicLogoAction,
   removeClinicLogoAction,
 } from "@/app/(tenant)/app/settings/actions";
+import { getSpecialtyDefinition } from "@/lib/specialties";
 
 interface Props {
   tenant: {
@@ -51,6 +52,8 @@ interface Props {
     rxTopMarginMm: number;
     invoicePaperSize: "A4" | "A5" | "THERMAL_80MM";
     doctorPatientVisibilityMode?: string;
+    specialty?: string;
+    enableToothChart?: boolean;
   };
   initialLogoUrl?: string | null;
 }
@@ -93,7 +96,10 @@ export default function GeneralSettingsClient({ tenant, initialLogoUrl }: Props)
     invoicePaperSize: tenant.invoicePaperSize,
     doctorPatientVisibilityMode:
       (tenant.doctorPatientVisibilityMode as "ISOLATED" | "COLLABORATIVE") || "ISOLATED",
+    enableToothChart:
+      tenant.enableToothChart ?? (tenant.specialty ? tenant.specialty === "dental" : true),
   });
+  const specDef = getSpecialtyDefinition(tenant.specialty);
 
   const [isSaving, setIsSaving] = useState(false);
 
@@ -539,7 +545,7 @@ export default function GeneralSettingsClient({ tenant, initialLogoUrl }: Props)
             <span>Doctor Patient Visibility &amp; Privacy Policy</span>
           </h3>
           <p className="text-xs text-[#6B7280] mt-0.5">
-            Configure how chamber dentists view and access patient clinical records across your clinic.
+            Configure how chamber doctors view and access patient clinical records across your clinic.
           </p>
         </div>
 
@@ -823,7 +829,7 @@ export default function GeneralSettingsClient({ tenant, initialLogoUrl }: Props)
             </select>
           </div>
 
-          <div className="md:col-span-3">
+          <div className="md:col-span-3 space-y-2.5">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -838,6 +844,26 @@ export default function GeneralSettingsClient({ tenant, initialLogoUrl }: Props)
               />
               <span className="text-xs text-[#1C1C1E] font-medium">
                 Print clinic header on plain paper (disable if printing on pre-printed prescription pad)
+              </span>
+            </label>
+
+            <label className="flex items-center gap-2 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={formData.enableToothChart}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    enableToothChart: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 rounded border-[#E4E4E7] text-[#2A5CAA]"
+              />
+              <span className="text-xs text-[#1C1C1E] font-medium">
+                Show FDI Dental Tooth Chart on Prescription Builder &amp; Invoices{" "}
+                <span className="text-[#6B7280]">
+                  (Specialty: {specDef.badgeIcon} {specDef.name})
+                </span>
               </span>
             </label>
           </div>

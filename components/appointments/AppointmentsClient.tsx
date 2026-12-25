@@ -262,7 +262,7 @@ export default function AppointmentsClient({
                 : "bg-white/60 text-[#4B5563] hover:bg-white border border-transparent hover:border-[#E4E4E7]"
               }`}
           >
-            All Dentists ({appointments.length})
+            All Doctors ({appointments.length})
           </button>
           {doctors.map((doc) => {
             const count = appointments.filter((a) => a.doctorId === doc.id).length;

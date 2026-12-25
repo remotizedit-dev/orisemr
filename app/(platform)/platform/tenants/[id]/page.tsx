@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { formatBdt } from "@/lib/utils";
+import { getSpecialtyDefinition } from "@/lib/specialties";
 import {
   ArrowLeft,
   Building2,
@@ -50,6 +51,8 @@ export default async function TenantDetailPage({
     .from(schema.tenantFeatures)
     .where(eq(schema.tenantFeatures.tenantId, id));
 
+  const specDef = getSpecialtyDefinition(tenant.specialty);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -67,6 +70,9 @@ export default async function TenantDetailPage({
               </h1>
               <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#E8EEF7] text-[#2A5CAA] font-bold">
                 {tenant.shortCode}
+              </span>
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#1E293B]">
+                {specDef.badgeIcon} {specDef.shortLabel}
               </span>
               <span
                 className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
@@ -166,6 +172,18 @@ export default async function TenantDetailPage({
                 <span className="font-semibold text-[#1C1C1E]">{tenant.address || "—"}</span>
               </div>
               <div>
+                <span className="text-[#6B7280] block">Specialty Category:</span>
+                <span className="font-semibold text-[#1C1C1E]">
+                  {specDef.badgeIcon} {specDef.name}
+                </span>
+              </div>
+              <div>
+                <span className="text-[#6B7280] block">FDI Tooth Chart:</span>
+                <span className="font-semibold text-[#1C1C1E]">
+                  {tenant.enableToothChart ? "Enabled (Dental Chart Visible)" : "Hidden (Medical Rx Mode)"}
+                </span>
+              </div>
+              <div>
                 <span className="text-[#6B7280] block">Card Mode:</span>
                 <span className="font-semibold text-[#1C1C1E]">{tenant.patientIdMode}</span>
               </div>
@@ -202,7 +220,7 @@ export default async function TenantDetailPage({
                     </span>
                     {u.isDoctor && (
                       <span className="px-2 py-0.5 rounded bg-[#E8EEF7] text-[#2A5CAA] font-semibold text-[11px]">
-                        Dentist
+                        {u.doctorSpecialty || specDef.practitionerTitle}
                       </span>
                     )}
                   </div>

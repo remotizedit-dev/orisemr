@@ -33,6 +33,8 @@ interface QueueTvDisplayProps {
   tenantSlug?: string;
   isPublic?: boolean;
   secretKey?: string;
+  specialty?: string | null;
+  enableChairManagement?: boolean;
 }
 
 // Gentle audio synthesizer for hospital/clinic waiting room chime (two-tone chord)
@@ -82,6 +84,8 @@ export function QueueTvDisplay({
   tenantSlug,
   isPublic = false,
   secretKey,
+  specialty = "dental",
+  enableChairManagement = true,
 }: QueueTvDisplayProps) {
   const [items, setItems] = useState<QueueItem[]>(initialItems);
   const [currentTime, setCurrentTime] = useState("");
@@ -373,7 +377,9 @@ export function QueueTvDisplay({
               <div className="w-3.5 h-3.5 rounded-full bg-emerald-500 animate-pulse" />
               <h2 className="text-xl sm:text-2xl font-black uppercase tracking-wider text-emerald-800 flex items-center gap-2">
                 <Armchair className="w-6 h-6 text-emerald-600" />
-                Now in Dental Chair
+                {specialty === "dental" && enableChairManagement !== false
+                  ? "Now in Dental Chair"
+                  : "Now in Consultation"}
               </h2>
             </div>
             <span className="text-xs font-bold uppercase tracking-widest text-[#64748B]">
@@ -410,7 +416,10 @@ export function QueueTvDisplay({
                         <div>
                           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-black uppercase tracking-wider mb-2">
                             <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]" />
-                            {item.chairName || "Dental Chair"}
+                            {item.chairName ||
+                              (specialty === "dental" && enableChairManagement !== false
+                                ? "Dental Chair"
+                                : "With Doctor")}
                           </div>
                           <h3 className="text-2xl sm:text-3xl font-black text-[#0F172A] tracking-tight">
                             {maskPatientName(item.patientName)}
@@ -455,10 +464,12 @@ export function QueueTvDisplay({
                     <Armchair className="w-8 h-8" />
                   </div>
                   <h3 className="text-lg font-bold text-[#334155]">
-                    Dental Chairs Currently Ready
+                    {specialty === "dental" && enableChairManagement !== false
+                      ? "Dental Chairs Currently Ready"
+                      : "Consultation Chamber Ready"}
                   </h3>
                   <p className="text-xs text-[#64748B] max-w-sm mt-1">
-                    Waiting for next patient to be called to the dental chair.
+                    Waiting for next patient to be called for consultation.
                   </p>
                 </div>
               )}

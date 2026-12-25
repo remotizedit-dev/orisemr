@@ -470,7 +470,7 @@ export function QuickAppointmentModal({
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-[#1C1C1E] uppercase tracking-wider flex items-center gap-1.5">
                         <Sparkles className="w-3.5 h-3.5 text-[#2A5CAA]" />
-                        <span>Select Dental Service(s)</span>
+                        <span>Select Service(s)</span>
                       </label>
                       <span className="text-xs font-extrabold text-[#2A5CAA]">
                         {totalDuration} mins reserved
@@ -539,14 +539,14 @@ export function QuickAppointmentModal({
                     <div className="space-y-1.5">
                       <label className="text-xs font-bold text-[#1C1C1E] flex items-center gap-1">
                         <Stethoscope className="w-3.5 h-3.5 text-[#2A5CAA]" />
-                        <span>Dentist</span>
+                        <span>Doctor</span>
                       </label>
                       <select
                         value={selectedDoctorId}
                         onChange={(e) => setSelectedDoctorId(e.target.value)}
                         className="w-full px-3 py-2 text-xs font-bold bg-white border border-[#E4E4E7] rounded-xl text-[#1C1C1E] focus:outline-none focus:border-[#2A5CAA]"
                       >
-                        <option value="any">Any Available Dentist</option>
+                        <option value="any">Any Available Doctor</option>
                         {doctors.map((d) => (
                           <option key={d.id} value={d.id}>
                             {d.name}
@@ -569,25 +569,27 @@ export function QuickAppointmentModal({
                       />
                     </div>
 
-                    {/* Chair */}
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-[#1C1C1E] flex items-center gap-1">
-                        <Armchair className="w-3.5 h-3.5 text-[#2A5CAA]" />
-                        <span>Chair</span>
-                      </label>
-                      <select
-                        value={selectedChairId}
-                        onChange={(e) => setSelectedChairId(e.target.value)}
-                        className="w-full px-3 py-2 text-xs font-bold bg-white border border-[#E4E4E7] rounded-xl text-[#1C1C1E] focus:outline-none focus:border-[#2A5CAA]"
-                      >
-                        <option value="">Any Dental Chair</option>
-                        {chairs.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    {/* Chair / Room */}
+                    {chairs.length > 0 && (
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-[#1C1C1E] flex items-center gap-1">
+                          <Armchair className="w-3.5 h-3.5 text-[#2A5CAA]" />
+                          <span>Chair / Room</span>
+                        </label>
+                        <select
+                          value={selectedChairId}
+                          onChange={(e) => setSelectedChairId(e.target.value)}
+                          className="w-full px-3 py-2 text-xs font-bold bg-white border border-[#E4E4E7] rounded-xl text-[#1C1C1E] focus:outline-none focus:border-[#2A5CAA]"
+                        >
+                          <option value="">Auto Assign</option>
+                          {chairs.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                   </div>
 
                   {/* Step 4: Time Slot Selection */}

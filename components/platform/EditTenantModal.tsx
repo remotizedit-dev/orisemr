@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { updateTenantDetailsAction } from "@/app/(platform)/platform/tenants/actions";
+import { SPECIALTIES, getSpecialtyDefinition } from "@/lib/specialties";
 
 interface EditTenantModalProps {
   tenant: {
@@ -22,6 +23,8 @@ interface EditTenantModalProps {
     name: string;
     slug: string;
     shortCode: string;
+    specialty?: string | null;
+    enableToothChart?: boolean | null;
     phone?: string | null;
     email?: string | null;
     address?: string | null;
@@ -47,6 +50,10 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
   const [name, setName] = useState(tenant.name);
   const [slug, setSlug] = useState(tenant.slug);
   const [shortCode, setShortCode] = useState(tenant.shortCode);
+  const [specialty, setSpecialty] = useState(tenant.specialty || "dental");
+  const [enableToothChart, setEnableToothChart] = useState(
+    tenant.enableToothChart ?? (tenant.specialty ? tenant.specialty === "dental" : true)
+  );
   const [phone, setPhone] = useState(tenant.phone || "");
   const [email, setEmail] = useState(tenant.email || "");
   const [address, setAddress] = useState(tenant.address || "");
@@ -64,6 +71,10 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
     setName(tenant.name);
     setSlug(tenant.slug);
     setShortCode(tenant.shortCode);
+    setSpecialty(tenant.specialty || "dental");
+    setEnableToothChart(
+      tenant.enableToothChart ?? (tenant.specialty ? tenant.specialty === "dental" : true)
+    );
     setPhone(tenant.phone || "");
     setEmail(tenant.email || "");
     setAddress(tenant.address || "");
@@ -108,6 +119,8 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
         name: name.trim(),
         slug: slug.toLowerCase().trim(),
         shortCode: shortCode.toUpperCase().trim(),
+        specialty,
+        enableToothChart,
         phone: phone.trim() || null,
         email: email.trim() || null,
         address: address.trim() || null,
@@ -197,12 +210,47 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Modern Dental Care"
+                      placeholder="e.g. Modern Medical Chamber"
                       className="w-full px-3 py-2 rounded-xl border border-[#E4E4E7] bg-white text-xs font-medium focus:outline-none focus:border-[#2A5CAA]"
                     />
                     <p className="text-[11px] text-[#6B7280] mt-1">
                       Shown on printed prescription pads, receipts, waiting room TV screen, and booking header.
                     </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
+                      Medical Specialty Category
+                    </label>
+                    <select
+                      value={specialty}
+                      onChange={(e) => {
+                        const nextSpec = e.target.value;
+                        setSpecialty(nextSpec);
+                        setEnableToothChart(getSpecialtyDefinition(nextSpec).defaultEnableToothChart);
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E4E4E7] bg-white text-xs font-semibold focus:outline-none focus:border-[#2A5CAA]"
+                    >
+                      {SPECIALTIES.map((s) => (
+                        <option key={s.key} value={s.key}>
+                          {s.badgeIcon} {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex items-end pb-1">
+                    <label className="flex items-center gap-2 p-2.5 w-full rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={enableToothChart}
+                        onChange={(e) => setEnableToothChart(e.target.checked)}
+                        className="w-4 h-4 rounded text-[#2A5CAA]"
+                      />
+                      <span className="text-xs font-semibold text-[#1C1C1E]">
+                        Show FDI Tooth Chart on Rx
+                      </span>
+                    </label>
                   </div>
 
                   <div>
@@ -351,7 +399,7 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
                         className="w-4 h-4 rounded text-[#2A5CAA] focus:ring-[#2A5CAA]"
                       />
                       <label htmlFor="adminIsDoctor" className="text-xs font-semibold text-[#1C1C1E] cursor-pointer">
-                        This Administrator is also a practicing Dentist at this chamber
+                        This Administrator is also a practicing Doctor at this chamber
                       </label>
                     </div>
 

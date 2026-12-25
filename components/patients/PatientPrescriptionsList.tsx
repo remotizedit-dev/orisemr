@@ -59,7 +59,7 @@ export function PatientPrescriptionsList({
                 </span>
               </div>
               <p className="mt-1 text-[#1C1C1E] font-medium">
-                Diagnosis: {rx.diagnosis || "Routine Dental Care"}
+                Diagnosis: {rx.diagnosis || "Clinical Consultation"}
               </p>
               <span className="text-[11px] text-[#6B7280]">
                 Prescribed by {rx.doctorName}

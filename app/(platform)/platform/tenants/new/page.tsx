@@ -1,43 +1,100 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { generateTempPassword } from "@/lib/temp-password";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { createClinicAction } from "../actions";
 import {
+  SPECIALTIES,
+  getSpecialtyDefinition,
+  type SpecialtyKey,
+} from "@/lib/specialties";
+import { getSpecialtyPresetBundle } from "@/lib/specialty-presets";
+import {
   AlertCircle,
   ArrowLeft,
   Building2,
   CheckCircle2,
   CreditCard,
+  EyeOff,
   Globe,
-  Layers,
   Loader2,
+  Pill,
+  Search,
   Sparkles,
+  Stethoscope,
   UserCheck,
 } from "lucide-react";
 
 export default function NewTenantPage() {
   const router = useRouter();
+  const [specialty, setSpecialty] = useState<SpecialtyKey>("dental");
+  const [specialtyFilter, setSpecialtyFilter] = useState("");
+  const [enableToothChart, setEnableToothChart] = useState(true);
+
   const [isDoctor, setIsDoctor] = useState(true);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [shortCode, setShortCode] = useState("");
+  const [doctorDegrees, setDoctorDegrees] = useState("BDS, PGT");
+  const [doctorSpecialty, setDoctorSpecialty] = useState("Dental Surgeon");
+  const [hasEditedDoctorFields, setHasEditedDoctorFields] = useState(false);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  // Random per-clinic temporary password (generated client-side after mount to avoid hydration mismatch)
   const [adminPassword, setAdminPassword] = useState("");
+
   useEffect(() => {
     setAdminPassword(generateTempPassword());
   }, []);
+
+  const currentSpecialtyDef = useMemo(
+    () => getSpecialtyDefinition(specialty),
+    [specialty]
+  );
+
+  const currentPresetSummary = useMemo(() => {
+    const bundle = getSpecialtyPresetBundle(specialty);
+    return {
+      categoriesCount: bundle.categories.length,
+      servicesCount: bundle.services.length,
+      medicinesCount: bundle.medicines.length,
+      adviceCount: bundle.adviceTemplates.length,
+      quickTextsCount: bundle.quickTexts.length,
+      sampleServices: bundle.services.slice(0, 4).map((s) => s.name),
+      sampleMedicines: bundle.medicines
+        .slice(0, 5)
+        .map((m) => m.brandName || m.genericName),
+    };
+  }, [specialty]);
+
+  const filteredSpecialties = useMemo(() => {
+    const q = specialtyFilter.trim().toLowerCase();
+    if (!q) return SPECIALTIES;
+    return SPECIALTIES.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.description.toLowerCase().includes(q) ||
+        s.practitionerTitle.toLowerCase().includes(q)
+    );
+  }, [specialtyFilter]);
+
+  const handleSelectSpecialty = (nextKey: SpecialtyKey) => {
+    setSpecialty(nextKey);
+    const def = getSpecialtyDefinition(nextKey);
+    setEnableToothChart(def.defaultEnableToothChart);
+    if (!hasEditedDoctorFields) {
+      setDoctorDegrees(def.defaultDegrees);
+      setDoctorSpecialty(def.practitionerTitle);
+    }
+  };
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setName(val);
     if (!slug) {
-      // Auto-suggest slug
       const generatedSlug = val
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
@@ -45,7 +102,6 @@ export default function NewTenantPage() {
       setSlug(generatedSlug);
     }
     if (!shortCode && val.length >= 2) {
-      // Auto-suggest shortCode
       const acronym = val
         .split(/\s+/)
         .map((w) => w[0])
@@ -63,6 +119,9 @@ export default function NewTenantPage() {
 
     try {
       const formData = new FormData(e.currentTarget);
+      formData.set("specialty", specialty);
+      formData.set("enableToothChart", enableToothChart ? "true" : "false");
+
       const res = await createClinicAction(formData);
 
       if (res?.error) {
@@ -72,10 +131,13 @@ export default function NewTenantPage() {
         return;
       }
 
-      toast.success("Clinic successfully provisioned with master catalog!");
+      toast.success(
+        `${currentSpecialtyDef.shortLabel} chamber provisioned with specialty services, medicines & workflow!`
+      );
       router.push("/platform/tenants");
     } catch (err: any) {
-      const msg = err?.message || "An unexpected error occurred while creating the clinic.";
+      const msg =
+        err?.message || "An unexpected error occurred while creating the clinic.";
       setErrorMessage(msg);
       toast.error(msg);
       setIsSubmitting(false);
@@ -83,7 +145,7 @@ export default function NewTenantPage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
         <Link
           href="/platform/tenants"
@@ -93,10 +155,10 @@ export default function NewTenantPage() {
         </Link>
         <div>
           <h1 className="text-2xl font-extrabold text-[#1C1C1E] tracking-tight">
-            Create New Clinic
+            Create New Clinic / Medical Chamber
           </h1>
           <p className="text-sm text-[#6B7280]">
-            Instantly provisions tenant database records, copies master catalog, and invites the clinic administrator.
+            Select any medical specialty to auto-provision tailored services, Bangladesh medicine brands, Bangla advice, and clinical workflow.
           </p>
         </div>
       </div>
@@ -112,12 +174,155 @@ export default function NewTenantPage() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Section 0: Medical Specialty & Auto-Preset Engine */}
+        <div className="glass-panel p-6 rounded-2xl border border-[#E4E4E7] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#E4E4E7]">
+            <div className="flex items-center gap-2">
+              <Stethoscope className="w-4 h-4 text-[#2A5CAA]" />
+              <h2 className="text-sm font-bold uppercase tracking-wider text-[#1C1C1E]">
+                1. Medical Specialty &amp; Auto-Presets
+              </h2>
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={specialtyFilter}
+                onChange={(e) => setSpecialtyFilter(e.target.value)}
+                placeholder="Filter specialties (e.g. Cardio, Derm, Gyne)..."
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#E4E4E7] bg-white text-xs focus:outline-none focus:border-[#2A5CAA]"
+              />
+            </div>
+          </div>
+
+          <input type="hidden" name="specialty" value={specialty} />
+
+          {/* Interactive Specialty Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1">
+            {filteredSpecialties.map((item) => {
+              const isSelected = specialty === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => handleSelectSpecialty(item.key)}
+                  className={`p-3 rounded-xl border text-left transition flex items-start gap-2.5 cursor-pointer ${
+                    isSelected
+                      ? "bg-[#EBF2FC] border-[#2A5CAA] ring-1 ring-[#2A5CAA] shadow-xs"
+                      : "bg-white border-[#E4E4E7] hover:border-[#2A5CAA]/40"
+                  }`}
+                >
+                  <span className="text-lg leading-none mt-0.5 shrink-0">
+                    {item.badgeIcon}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-extrabold text-[#1C1C1E] truncate">
+                        {item.shortLabel}
+                      </span>
+                      {isSelected && (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#2A5CAA] shrink-0" />
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#6B7280] line-clamp-2 mt-0.5 leading-snug">
+                      {item.description}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Live Auto-Preset & Workflow Summary Card */}
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-[#F8FAFC] via-[#EFF6FF]/60 to-[#F8FAFC] border border-[#CBD5E1] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-lg">{currentSpecialtyDef.badgeIcon}</span>
+                <div>
+                  <h3 className="text-xs font-black text-[#1C1C1E] uppercase tracking-wider">
+                    Auto-Provisioning Preset: {currentSpecialtyDef.name}
+                  </h3>
+                  <p className="text-[11px] text-[#4B5563]">
+                    Practitioner label: <strong>{currentSpecialtyDef.practitionerTitle}</strong>
+                  </p>
+                </div>
+              </div>
+
+              {/* Tooth FDI Chart Visibility Pill & Override Checkbox */}
+              <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-[#E2E8F0] text-xs font-bold cursor-pointer shadow-2xs">
+                <input
+                  type="checkbox"
+                  checked={enableToothChart}
+                  onChange={(e) => setEnableToothChart(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded text-[#2A5CAA]"
+                />
+                {enableToothChart ? (
+                  <span className="text-[#2A5CAA]">FDI Tooth Chart: Enabled</span>
+                ) : (
+                  <span className="text-emerald-700 flex items-center gap-1">
+                    <EyeOff className="w-3.5 h-3.5" />
+                    FDI Tooth Chart: Hidden
+                  </span>
+                )}
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div className="bg-white p-2.5 rounded-xl border border-[#E2E8F0]">
+                <span className="text-[10px] uppercase font-bold text-[#64748B] block">
+                  Preset Services
+                </span>
+                <span className="font-extrabold text-[#1C1C1E]">
+                  {currentPresetSummary.servicesCount} services
+                </span>
+              </div>
+              <div className="bg-white p-2.5 rounded-xl border border-[#E2E8F0]">
+                <span className="text-[10px] uppercase font-bold text-[#64748B] block">
+                  Preset Medicines
+                </span>
+                <span className="font-extrabold text-[#1C1C1E]">
+                  {currentPresetSummary.medicinesCount} BD meds
+                </span>
+              </div>
+              <div className="bg-white p-2.5 rounded-xl border border-[#E2E8F0]">
+                <span className="text-[10px] uppercase font-bold text-[#64748B] block">
+                  Bangla Advice
+                </span>
+                <span className="font-extrabold text-[#1C1C1E]">
+                  {currentPresetSummary.adviceCount} guidelines
+                </span>
+              </div>
+              <div className="bg-white p-2.5 rounded-xl border border-[#E2E8F0]">
+                <span className="text-[10px] uppercase font-bold text-[#64748B] block">
+                  Clinical Findings
+                </span>
+                <span className="font-extrabold text-[#1C1C1E]">
+                  {currentPresetSummary.quickTextsCount} C/C, Dx &amp; Ix
+                </span>
+              </div>
+            </div>
+
+            <div className="text-[11px] text-[#475569] space-y-1">
+              <div>
+                <strong className="text-[#1E293B]">Sample Services:</strong>{" "}
+                {currentPresetSummary.sampleServices.join(" • ")}
+              </div>
+              <div className="flex items-center gap-1 flex-wrap">
+                <Pill className="w-3 h-3 text-emerald-600 shrink-0" />
+                <strong className="text-[#1E293B]">Sample Medicines:</strong>{" "}
+                <span>{currentPresetSummary.sampleMedicines.join(", ")} &amp; more</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* Section 1: Clinic Profile */}
         <div className="glass-panel p-6 rounded-2xl border border-[#E4E4E7] space-y-4">
           <div className="flex items-center gap-2 pb-2 border-b border-[#E4E4E7]">
             <Building2 className="w-4 h-4 text-[#2A5CAA]" />
             <h2 className="text-sm font-bold uppercase tracking-wider text-[#1C1C1E]">
-              1. Chamber Details
+              2. Chamber Details
             </h2>
           </div>
 
@@ -132,11 +337,11 @@ export default function NewTenantPage() {
                 required
                 value={name}
                 onChange={handleNameChange}
-                placeholder="e.g. Apex Dental & Orthodontic Care"
+                placeholder={`e.g. ${currentSpecialtyDef.clinicExampleName}`}
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none focus:border-[#2A5CAA]"
               />
               <p className="text-[11px] text-[#6B7280] mt-1">
-                The public branding name of the clinic. This displays on the public booking portal, TV queue display, receipts, and prescription headers. (Doctor and admin names belong in Section 2 below).
+                The public branding name of the chamber. Displays on the public booking portal, TV queue display, receipts, and prescription headers.
               </p>
             </div>
 
@@ -154,7 +359,7 @@ export default function NewTenantPage() {
                   required
                   value={slug}
                   onChange={(e) => setSlug(e.target.value.toLowerCase())}
-                  placeholder="apex-dental"
+                  placeholder={currentSpecialtyDef.clinicExampleSlug}
                   className="w-full px-2 py-2.5 text-sm font-mono focus:outline-none"
                 />
               </div>
@@ -174,7 +379,7 @@ export default function NewTenantPage() {
                 maxLength={6}
                 value={shortCode}
                 onChange={(e) => setShortCode(e.target.value.toUpperCase())}
-                placeholder="ADC"
+                placeholder="CMC"
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm font-mono uppercase focus:outline-none focus:border-[#2A5CAA]"
               />
               <span className="text-[11px] text-[#6B7280] mt-0.5 block">
@@ -186,7 +391,7 @@ export default function NewTenantPage() {
             <div className="sm:col-span-2 p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1E293B]">
                 <Globe className="w-3.5 h-3.5 text-[#2A5CAA]" />
-                <span>Live Public URL Preview for this Clinic:</span>
+                <span>Live Public URL Preview for this Chamber:</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 <div className="bg-white p-2.5 rounded-lg border border-[#E2E8F0] shadow-2xs">
@@ -194,7 +399,7 @@ export default function NewTenantPage() {
                     Patient Online Booking URL
                   </div>
                   <div className="font-mono text-[11px] text-[#2A5CAA] truncate">
-                    /book/{slug || "clinic-slug"}
+                    /book/{slug || currentSpecialtyDef.clinicExampleSlug}
                   </div>
                 </div>
                 <div className="bg-white p-2.5 rounded-lg border border-[#E2E8F0] shadow-2xs">
@@ -202,7 +407,7 @@ export default function NewTenantPage() {
                     Waiting Room TV Queue Display URL
                   </div>
                   <div className="font-mono text-[11px] text-[#2A5CAA] truncate">
-                    /display/{slug || "clinic-slug"}
+                    /display/{slug || currentSpecialtyDef.clinicExampleSlug}
                   </div>
                 </div>
               </div>
@@ -227,7 +432,7 @@ export default function NewTenantPage() {
               <input
                 type="email"
                 name="email"
-                placeholder="info@moderndental.com"
+                placeholder="info@chamber.com"
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none focus:border-[#2A5CAA]"
               />
             </div>
@@ -252,7 +457,7 @@ export default function NewTenantPage() {
             <div className="flex items-center gap-2">
               <UserCheck className="w-4 h-4 text-[#2A5CAA]" />
               <h2 className="text-sm font-bold uppercase tracking-wider text-[#1C1C1E]">
-                2. Clinic Administrator (Single Primary Account)
+                3. Clinic Administrator (Primary Account)
               </h2>
             </div>
             <span className="text-[10px] font-semibold text-[#007AFF] bg-[#007AFF]/10 px-2 py-0.5 rounded-full">
@@ -260,7 +465,7 @@ export default function NewTenantPage() {
             </span>
           </div>
           <p className="text-xs text-[#6B7280]">
-            Only the primary Clinic Administrator account is created at tenant provisioning. Upon first sign-in, this admin will be prompted to update their password, after which they can configure chairs, add doctors, and invite staff users.
+            Creates the primary Clinic Administrator account. Upon first sign-in, this admin will be prompted to set a private password and can invite additional doctors or receptionists.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -275,9 +480,6 @@ export default function NewTenantPage() {
                 placeholder="Dr. Tanvir Ahmed"
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none focus:border-[#2A5CAA]"
               />
-              <span className="text-[11px] text-[#6B7280] mt-0.5 block">
-                Personal name of the doctor or manager who will administer this chamber.
-              </span>
             </div>
 
             <div>
@@ -288,14 +490,14 @@ export default function NewTenantPage() {
                 type="email"
                 name="adminEmail"
                 required
-                placeholder="admin@moderndental.com"
+                placeholder="doctor@chamber.com"
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none focus:border-[#2A5CAA]"
               />
             </div>
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
-                Initial Password
+                Initial Temporary Password
               </label>
               <input
                 type="text"
@@ -318,7 +520,7 @@ export default function NewTenantPage() {
                   className="w-4 h-4 rounded text-[#2A5CAA] focus:ring-0"
                 />
                 <span className="text-sm font-semibold text-[#1C1C1E]">
-                  This administrator is also a practising dentist (is_doctor = true)
+                  This administrator is also a practising {currentSpecialtyDef.practitionerTitle.toLowerCase()} (is_doctor = true)
                 </span>
               </label>
             </div>
@@ -338,16 +540,37 @@ export default function NewTenantPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
-                    Specialty / Degree
+                    Academic Degrees
+                  </label>
+                  <input
+                    type="text"
+                    name="adminDoctorDegrees"
+                    value={doctorDegrees}
+                    onChange={(e) => {
+                      setHasEditedDoctorFields(true);
+                      setDoctorDegrees(e.target.value);
+                    }}
+                    placeholder={currentSpecialtyDef.defaultDegrees}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
+                    Specialty Designation
                   </label>
                   <input
                     type="text"
                     name="adminDoctorSpecialty"
-                    placeholder="BDS, FCPS (Oral Surgery)"
+                    value={doctorSpecialty}
+                    onChange={(e) => {
+                      setHasEditedDoctorFields(true);
+                      setDoctorSpecialty(e.target.value);
+                    }}
+                    placeholder={currentSpecialtyDef.practitionerTitle}
                     className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none"
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div>
                   <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
                     BMDC Registration Number
                   </label>
@@ -368,7 +591,7 @@ export default function NewTenantPage() {
           <div className="flex items-center gap-2 pb-2 border-b border-[#E4E4E7]">
             <CreditCard className="w-4 h-4 text-[#2A5CAA]" />
             <h2 className="text-sm font-bold uppercase tracking-wider text-[#1C1C1E]">
-              3. Subscription Plan
+              4. Subscription Plan
             </h2>
           </div>
 
@@ -421,12 +644,16 @@ export default function NewTenantPage() {
             {isSubmitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Provisioning Clinic &amp; Master Catalog...</span>
+                <span>
+                  Provisioning {currentSpecialtyDef.shortLabel} Chamber &amp; Presets...
+                </span>
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                <span>Create Clinic &amp; Clone Master Catalog</span>
+                <span>
+                  Create {currentSpecialtyDef.shortLabel} Chamber &amp; Load Specialty Presets
+                </span>
               </>
             )}
           </button>

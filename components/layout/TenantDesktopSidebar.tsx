@@ -175,7 +175,9 @@ export function TenantDesktopSidebar({
                   {user.name}
                 </span>
                 <span className="text-[10px] text-[#4B5563] uppercase font-semibold block truncate">
-                  {user.role} {user.isDoctor && "• Dentist"}
+                  {user.role}{" "}
+                  {user.isDoctor &&
+                    `• ${(tenant as { specialty?: string })?.specialty === "dental" ? "Dentist" : "Doctor"}`}
                 </span>
               </div>
             </div>

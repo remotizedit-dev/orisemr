@@ -61,6 +61,7 @@ export default async function SettingsDoctorsPage() {
         initialDoctors={doctors}
         initialSchedules={schedules}
         clinicHours={clinicHours}
+        specialty={tenant.specialty}
       />
     </div>
   );

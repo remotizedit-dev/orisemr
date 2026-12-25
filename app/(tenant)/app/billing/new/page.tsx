@@ -6,6 +6,7 @@ import { requireClinicStaff } from "@/lib/session";
 import NewInvoiceClient from "@/components/billing/NewInvoiceClient";
 import { ShieldAlert } from "lucide-react";
 import { canDoctorAccessPatient } from "@/lib/patient-privacy";
+import { getSpecialtyDefinition } from "@/lib/specialties";
 
 interface Props {
   searchParams: Promise<{
@@ -192,14 +193,21 @@ export default async function NewInvoicePage({ searchParams }: Props) {
           ? initialSessionFee
           : (rx?.sessionFeeBdt ?? apt?.doctorSessionFeeBdt ?? 0);
 
+      const isDental = tenant.specialty === "dental";
+      const specDef = getSpecialtyDefinition(tenant.specialty);
+
       initialLineItems = [
         {
           id: "line-1",
           serviceId: undefined,
           description: rx?.diagnosis
-            ? `Dental Treatment & Care (${rx.diagnosis})`
-            : "Dental Consultation & Treatment",
-          toothCodes: rx?.toothCodes || [],
+            ? isDental
+              ? `Dental Treatment & Care (${rx.diagnosis})`
+              : `${specDef.shortLabel} Consultation & Care (${rx.diagnosis})`
+            : isDental
+              ? "Dental Consultation & Treatment"
+              : `${specDef.shortLabel} Consultation & Treatment`,
+          toothCodes: tenant.enableToothChart ? rx?.toothCodes || [] : [],
           quantity: 1,
           unitPriceBdt: doctorFee,
         },
@@ -410,14 +418,21 @@ export default async function NewInvoicePage({ searchParams }: Props) {
                 ? initialSessionFee
                 : (latestRx.sessionFeeBdt ?? 0);
 
+            const isDental = tenant.specialty === "dental";
+            const specDef = getSpecialtyDefinition(tenant.specialty);
+
             initialLineItems = [
               {
                 id: "line-1",
                 serviceId: undefined,
                 description: latestRx.diagnosis
-                  ? `Dental Treatment & Care (${latestRx.diagnosis})`
-                  : "Dental Consultation & Treatment",
-                toothCodes: latestRx.toothCodes || [],
+                  ? isDental
+                    ? `Dental Treatment & Care (${latestRx.diagnosis})`
+                    : `${specDef.shortLabel} Consultation & Care (${latestRx.diagnosis})`
+                  : isDental
+                    ? "Dental Consultation & Treatment"
+                    : `${specDef.shortLabel} Consultation & Treatment`,
+                toothCodes: tenant.enableToothChart ? latestRx.toothCodes || [] : [],
                 quantity: 1,
                 unitPriceBdt: doctorFee,
               },
@@ -522,6 +537,8 @@ export default async function NewInvoicePage({ searchParams }: Props) {
       doctors={doctors}
       defaultDoctorId={defaultDoctorId}
       initialSessionFee={initialSessionFee}
+      specialty={tenant.specialty}
+      enableToothChart={tenant.enableToothChart}
     />
   );
 }

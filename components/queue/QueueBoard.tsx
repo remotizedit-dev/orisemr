@@ -467,7 +467,7 @@ export function QueueBoard({
               className="bg-transparent text-sm font-bold text-[#1C1C1E] focus:outline-hidden cursor-pointer pr-1"
             >
               <option value="all">
-                {isAdmin ? "All Dentists & Patients" : "All Dentists"} ({items.length})
+                {isAdmin ? "All Doctors & Patients" : "All Doctors"} ({items.length})
               </option>
               {currentUserIsDoctor && (
                 <option value={currentUserId}>
@@ -684,7 +684,7 @@ export function QueueBoard({
         <div className="glass-panel p-5 rounded-3xl border border-[#2A5CAA]/20 bg-[#E8EEF7]/40 animate-in fade-in slide-in-from-top-2 duration-200">
           <div className="flex items-center gap-2 mb-3 text-[#2A5CAA] font-bold text-sm">
             <Info className="w-4 h-4" />
-            <span>Dental Chamber 5-Stage Patient Workflow:</span>
+            <span>Chamber 5-Stage Patient Workflow:</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-5 gap-3 text-xs">
             <div className="p-3 rounded-2xl bg-white border border-[#E4E4E7]">

@@ -29,12 +29,16 @@ interface ServiceItem {
   isActive: boolean;
 }
 
+import { getSpecialtyDefinition } from "@/lib/specialties";
+
 interface Props {
   initialServices: ServiceItem[];
+  specialty?: string | null;
 }
 
-export default function ServicesClient({ initialServices }: Props) {
+export default function ServicesClient({ initialServices, specialty = "dental" }: Props) {
   const router = useRouter();
+  const specDef = getSpecialtyDefinition(specialty);
   const [services, setServices] = useState<ServiceItem[]>(initialServices);
 
   useEffect(() => {
@@ -161,7 +165,7 @@ export default function ServicesClient({ initialServices }: Props) {
           <div>
             <h3 className="text-sm font-bold text-[#1C1C1E] uppercase tracking-wider flex items-center gap-2">
               <Stethoscope className="w-4 h-4 text-[#2A5CAA]" />
-              Dental Procedures &amp; Fee Schedule
+              {specDef.servicePluralLabel} &amp; Fee Schedule
             </h3>
             <p className="text-xs text-[#6B7280] mt-1">
               Customize prices (in whole Taka BDT), typical treatment durations, and procedure availability for your chamber.

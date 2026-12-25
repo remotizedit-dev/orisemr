@@ -33,6 +33,7 @@ interface PrescriptionSummary {
   doctorId: string;
   doctorName: string;
   doctorTitle: string | null;
+  doctorSpecialty?: string | null;
   diagnosis: string | null;
   chiefComplaint: string | null;
   toothCodes: string[];
@@ -45,12 +46,14 @@ interface Props {
   initialPrescriptions: PrescriptionSummary[];
   canPrescribe?: boolean;
   isAdmin?: boolean;
+  defaultPractitionerTitle?: string;
 }
 
 export function PrescriptionsListClient({
   initialPrescriptions,
   canPrescribe = false,
   isAdmin = false,
+  defaultPractitionerTitle = "Consultant Physician",
 }: Props) {
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
@@ -186,7 +189,7 @@ export function PrescriptionsListClient({
                         {rx.doctorTitle || "Dr."} {rx.doctorName}
                       </div>
                       <div className="text-xs text-[#6B7280] uppercase font-bold mt-0.5">
-                        Dental Surgeon
+                        {rx.doctorSpecialty || defaultPractitionerTitle}
                       </div>
                     </td>
 

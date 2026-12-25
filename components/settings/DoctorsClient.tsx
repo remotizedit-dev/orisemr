@@ -82,14 +82,19 @@ interface Props {
   initialDoctors: Doctor[];
   initialSchedules: DoctorSchedule[];
   clinicHours: ClinicHour[];
+  specialty?: string | null;
 }
+
+import { getSpecialtyDefinition } from "@/lib/specialties";
 
 export default function DoctorsClient({
   initialDoctors,
   initialSchedules,
   clinicHours,
+  specialty = "dental",
 }: Props) {
   const router = useRouter();
+  const specDef = getSpecialtyDefinition(specialty);
 
   // Modals state
   const [showAddModal, setShowAddModal] = useState(false);
@@ -101,8 +106,8 @@ export default function DoctorsClient({
   const [addEmail, setAddEmail] = useState("");
   const [addPassword, setAddPassword] = useState(() => generateTempPassword());
   const [addTitle, setAddTitle] = useState("Dr.");
-  const [addSpecialty, setAddSpecialty] = useState("General Dental Surgeon");
-  const [addDegrees, setAddDegrees] = useState("BDS");
+  const [addSpecialty, setAddSpecialty] = useState(specDef.practitionerTitle);
+  const [addDegrees, setAddDegrees] = useState(specDef.defaultDegrees);
   const [addRegNo, setAddRegNo] = useState("");
   const [addPhone, setAddPhone] = useState("");
   const [addColor, setAddColor] = useState(PRESET_COLORS[0]);
@@ -129,8 +134,8 @@ export default function DoctorsClient({
     setAddEmail("");
     setAddPassword(generateTempPassword());
     setAddTitle("Dr.");
-    setAddSpecialty("General Dental Surgeon");
-    setAddDegrees("BDS");
+    setAddSpecialty(specDef.practitionerTitle);
+    setAddDegrees(specDef.defaultDegrees);
     setAddRegNo("");
     setAddPhone("");
     setAddColor(PRESET_COLORS[initialDoctors.length % PRESET_COLORS.length]);

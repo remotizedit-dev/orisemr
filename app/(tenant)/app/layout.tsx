@@ -26,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
     };
   } catch {
     return {
-      title: "Oris EMR — Dental Chamber Management",
+      title: "Oris EMR — Clinical Chamber Management",
     };
   }
 }
@@ -118,7 +118,9 @@ export default async function TenantAppLayout({
                     {user.name}
                   </span>
                   <span className="text-[10px] text-[#4B5563] uppercase font-semibold">
-                    {user.role === "TENANT_ADMIN" ? "Admin" : user.role} {user.isDoctor && "• Dentist"}
+                    {user.role === "TENANT_ADMIN" ? "Admin" : user.role}{" "}
+                    {user.isDoctor &&
+                      `• ${tenant.specialty === "dental" ? "Dentist" : "Doctor"}`}
                   </span>
                 </div>
               </div>

@@ -90,6 +90,8 @@ interface Props {
   doctors?: { id: string; name: string }[];
   defaultDoctorId?: string;
   initialSessionFee?: number;
+  specialty?: string | null;
+  enableToothChart?: boolean;
 }
 
 export default function NewInvoiceClient({
@@ -103,8 +105,11 @@ export default function NewInvoiceClient({
   doctors = [],
   defaultDoctorId,
   initialSessionFee,
+  specialty = "dental",
+  enableToothChart = true,
 }: Props) {
   const router = useRouter();
+  const isDental = specialty === "dental";
 
   // Patient state
   const [patientQuery, setPatientQuery] = useState(preselectedPatient?.name || "");
@@ -296,9 +301,13 @@ export default function NewInvoiceClient({
               id: "line-1",
               serviceId: undefined,
               description: context.prescriptionInfo.diagnosis
-                ? `Dental Treatment & Care (${context.prescriptionInfo.diagnosis})`
-                : "Dental Consultation & Treatment",
-              toothCodes: rxTeeth,
+                ? isDental
+                  ? `Dental Treatment & Care (${context.prescriptionInfo.diagnosis})`
+                  : `Clinical Consultation & Care (${context.prescriptionInfo.diagnosis})`
+                : isDental
+                  ? "Dental Consultation & Treatment"
+                  : "Clinical Consultation & Treatment",
+              toothCodes: enableToothChart ? rxTeeth : [],
               quantity: 1,
               unitPriceBdt: doctorFee,
             },
@@ -636,7 +645,7 @@ export default function NewInvoiceClient({
               Create New Invoice &amp; Settlement
             </h1>
             <p className="text-sm text-[#6B7280]">
-              Itemized billing for dental procedures, prescriptions, full payment or remaining due.
+              Itemized billing for {isDental ? "dental procedures" : "clinical consultations & procedures"}, prescriptions, full payment or remaining due.
             </p>
           </div>
         </div>
@@ -982,7 +991,7 @@ export default function NewInvoiceClient({
               className="p-3.5 bg-white rounded-2xl border border-[#E4E4E7] grid grid-cols-12 gap-3 items-center shadow-2xs"
             >
               {/* Preset selector + description */}
-              <div className="col-span-12 md:col-span-5 space-y-1.5">
+              <div className={`col-span-12 ${enableToothChart ? "md:col-span-5" : "md:col-span-7"} space-y-1.5`}>
                 <select
                   onChange={(e) =>
                     handleSelectCatalogService(idx, e.target.value)
@@ -990,7 +999,7 @@ export default function NewInvoiceClient({
                   value={line.serviceId || ""}
                   className="w-full px-3 py-2 text-sm border border-[#E4E4E7] rounded-xl outline-none text-[#4B5563] bg-[#F4F4F5] font-medium"
                 >
-                  <option value="">-- Pick from Procedure Catalog --</option>
+                  <option value="">-- Pick from Service Catalog --</option>
                   {services.map((srv) => (
                     <option key={srv.id} value={srv.id}>
                       {srv.name} ({formatBdt(srv.priceBdt)})
@@ -999,7 +1008,7 @@ export default function NewInvoiceClient({
                 </select>
                 <input
                   type="text"
-                  placeholder="Procedure or item description..."
+                  placeholder="Service, consultation or item description..."
                   value={line.description}
                   onChange={(e) =>
                     updateLine(idx, { description: e.target.value })
@@ -1008,26 +1017,28 @@ export default function NewInvoiceClient({
                 />
               </div>
 
-              {/* Tooth code */}
-              <div className="col-span-4 md:col-span-2">
-                <label className="text-[10px] font-bold uppercase text-[#6B7280] block mb-0.5">
-                  Tooth No(s)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. 16, 21"
-                  value={line.toothCodes.join(", ")}
-                  onChange={(e) =>
-                    updateLine(idx, {
-                      toothCodes: e.target.value
-                        .split(",")
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    })
-                  }
-                  className="w-full px-3 py-2 text-sm border border-[#E4E4E7] rounded-xl outline-none font-mono"
-                />
-              </div>
+              {/* Tooth code - only shown when Tooth FDI Chart is enabled */}
+              {enableToothChart && (
+                <div className="col-span-4 md:col-span-2">
+                  <label className="text-[10px] font-bold uppercase text-[#6B7280] block mb-0.5">
+                    Tooth No(s)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 16, 21"
+                    value={line.toothCodes.join(", ")}
+                    onChange={(e) =>
+                      updateLine(idx, {
+                        toothCodes: e.target.value
+                          .split(",")
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                    className="w-full px-3 py-2 text-sm border border-[#E4E4E7] rounded-xl outline-none font-mono"
+                  />
+                </div>
+              )}
 
               {/* Quantity */}
               <div className="col-span-3 md:col-span-2">

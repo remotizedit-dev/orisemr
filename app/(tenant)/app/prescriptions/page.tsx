@@ -4,6 +4,7 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { requireClinicStaff } from "@/lib/session";
 import { PrescriptionsListClient } from "@/components/prescription/PrescriptionsListClient";
+import { getSpecialtyDefinition } from "@/lib/specialties";
 import { FileText, Plus } from "lucide-react";
 
 export default async function PrescriptionsPage() {
@@ -31,6 +32,7 @@ export default async function PrescriptionsPage() {
       doctorId: schema.prescriptions.doctorId,
       doctorName: schema.users.name,
       doctorTitle: schema.users.doctorTitle,
+      doctorSpecialty: schema.users.doctorSpecialty,
       diagnosis: schema.prescriptions.diagnosis,
       chiefComplaint: schema.prescriptions.chiefComplaint,
       toothCodes: schema.prescriptions.toothCodes,
@@ -64,7 +66,7 @@ export default async function PrescriptionsPage() {
             </h1>
           </div>
           <p className="text-sm text-[#6B7280] mt-1">
-            Browse, search, print, and issue clinical dental prescriptions.
+            Browse, search, print, and issue clinical prescriptions.
           </p>
         </div>
 
@@ -73,7 +75,9 @@ export default async function PrescriptionsPage() {
             href="/app/queue"
             className="px-4 py-2.5 rounded-xl bg-white border border-[#E4E4E7] text-[#1C1C1E] hover:bg-[#F4F4F5] font-semibold text-xs transition"
           >
-            In-Chair Queue
+            {tenant.enableChairManagement && tenant.specialty === "dental"
+              ? "In-Chair Queue"
+              : "Live Queue"}
           </Link>
           {canPrescribe && (
             <Link
@@ -92,6 +96,7 @@ export default async function PrescriptionsPage() {
         initialPrescriptions={rxList}
         canPrescribe={canPrescribe}
         isAdmin={user.role === "TENANT_ADMIN" || user.role === "SUPER_ADMIN"}
+        defaultPractitionerTitle={getSpecialtyDefinition(tenant.specialty).practitionerTitle}
       />
     </div>
   );

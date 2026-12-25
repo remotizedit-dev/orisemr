@@ -14,6 +14,8 @@ export default async function StaffQueueDisplayPage() {
         brandColor={tenant.brandColor}
         tenantSlug={tenant.slug}
         isPublic={false}
+        specialty={tenant.specialty}
+        enableChairManagement={tenant.enableChairManagement}
       />
     </div>
   );

@@ -10,6 +10,8 @@ import { PatientProfileModal } from "./PatientProfileModal";
 import { UploadReportModal } from "./UploadReportModal";
 import { BarcodeSvg } from "@/components/barcode/BarcodeSvg";
 import { checkMedicineAllergy, type AllergyCheckResult } from "@/lib/clinical-flags";
+import { getSpecialtyDefinition } from "@/lib/specialties";
+import { getSpecialtyPresetBundle } from "@/lib/specialty-presets";
 import { getDhakaTodayStr, addDhakaDays, addDhakaMonths, formatDhakaDate } from "@/lib/utils";
 import {
   savePrescriptionAction,
@@ -148,6 +150,9 @@ interface PrescriptionBuilderProps {
     logoKey?: string | null;
     logoUrl?: string | null;
     rxPrintLetterhead?: boolean;
+    specialty?: string | null;
+    enableToothChart?: boolean;
+    enableChairManagement?: boolean;
   };
   doctor?: {
     name: string;
@@ -184,6 +189,11 @@ export function PrescriptionBuilder({
   },
 }: PrescriptionBuilderProps) {
   const router = useRouter();
+  const specialtyDef = getSpecialtyDefinition(clinic.specialty);
+  const showToothChart =
+    clinic.enableToothChart !== undefined
+      ? clinic.enableToothChart
+      : specialtyDef.defaultEnableToothChart;
 
   // Clinical reports & attachments
   const [reports, setReports] = useState<PatientAttachmentItem[]>(initialReports);
@@ -463,7 +473,7 @@ export function PrescriptionBuilder({
         examination,
         diagnosis,
         investigations,
-        toothCodes,
+        toothCodes: showToothChart ? toothCodes : [],
         nextVisitDate: nextVisitDate || null,
         notes,
         sessionNotes: sessionNotes?.trim() || undefined,
@@ -494,32 +504,12 @@ export function PrescriptionBuilder({
   const dxSuggestions = quickTexts.filter((q) => q.kind === "diagnosis");
   const ixSuggestions = quickTexts.filter((q) => q.kind === "investigation");
 
-  const defaultProcedureSuggestions = [
-    { id: "proc-1", text: "Access Opening & WL determination" },
-    { id: "proc-2", text: "Canal BMP (Biomechanical Preparation)" },
-    { id: "proc-3", text: "Intracanal Ca(OH)2 Dressing & Cavit seal" },
-    { id: "proc-4", text: "Irrigation & Disinfection (NaOCl & Saline)" },
-    { id: "proc-5", text: "Gutta-Percha (GP) Obturation completed" },
-    { id: "proc-6", text: "Post & Core Build-Up restoration" },
-    { id: "proc-7", text: "Crown Tooth Preparation & Margin finish" },
-    { id: "proc-8", text: "Crown Impression taken & Shade selection" },
-    { id: "proc-9", text: "Crown Delivery & Permanent Cementation" },
-    { id: "proc-10", text: "Composite Light Cure Restoration" },
-    { id: "proc-11", text: "Glass Ionomer Cement (GIC) Restoration" },
-    { id: "proc-12", text: "Ultrasonic Scaling & Polishing" },
-    { id: "proc-13", text: "Deep Subgingival Scaling & Root Planing" },
-    { id: "proc-14", text: "Tooth Extraction completed" },
-    { id: "proc-15", text: "Surgical Extraction of Impacted Molar" },
-    { id: "proc-16", text: "Suture Removal & Wound healing satisfactory" },
-    { id: "proc-17", text: "Operculectomy performed" },
-    { id: "proc-18", text: "Incision & Drainage (I&D)" },
-    { id: "proc-19", text: "Direct / Indirect Pulp Capping" },
-    { id: "proc-20", text: "Fluoride Varnish application" },
-    { id: "proc-21", text: "Pit & Fissure Sealant placed" },
-    { id: "proc-22", text: "Orthodontic Wire change & Activation" },
-    { id: "proc-23", text: "Dental Splinting completed" },
-    { id: "proc-24", text: "Routine Follow-up & Evaluation — asymptomatic" },
-  ];
+  const defaultProcedureSuggestions = getSpecialtyPresetBundle(
+    specialtyDef.key
+  ).procedureLogSuggestions.map((text, idx) => ({
+    id: `proc-${specialtyDef.key}-${idx + 1}`,
+    text,
+  }));
 
   const procSuggestions = [
     ...defaultProcedureSuggestions,
@@ -966,7 +956,7 @@ export function PrescriptionBuilder({
                   />
                 ) : (
                   <div className="w-14 h-14 rounded-2xl bg-teal-700 text-white flex items-center justify-center shrink-0 shadow-sm font-black text-xl">
-                    🦷
+                    {specialtyDef.badgeIcon}
                   </div>
                 )}
                 <div>
@@ -1079,42 +1069,44 @@ export function PrescriptionBuilder({
                 />
               </div>
 
-              {/* 4. TEETH (FDI) */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-black uppercase tracking-wider text-[#1C1C1E]">
-                    TEETH (FDI)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setIsToothModalOpen(true)}
-                    className="text-[11px] font-bold text-[#2A5CAA] hover:text-[#1E4282] hover:bg-[#EBF2FC] px-2 py-0.5 rounded-md flex items-center gap-1 transition cursor-pointer border border-[#2A5CAA]/20"
-                  >
-                    <Plus className="w-3 h-3 stroke-[2.5]" />
-                    <span>{toothCodes.length > 0 ? "Edit Teeth" : "Select FDI"}</span>
-                  </button>
-                </div>
+              {/* 4. TEETH (FDI) - Visible only when Tooth Chart is enabled (e.g. Dental Chambers) */}
+              {showToothChart && (
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-black uppercase tracking-wider text-[#1C1C1E]">
+                      TEETH (FDI)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setIsToothModalOpen(true)}
+                      className="text-[11px] font-bold text-[#2A5CAA] hover:text-[#1E4282] hover:bg-[#EBF2FC] px-2 py-0.5 rounded-md flex items-center gap-1 transition cursor-pointer border border-[#2A5CAA]/20"
+                    >
+                      <Plus className="w-3 h-3 stroke-[2.5]" />
+                      <span>{toothCodes.length > 0 ? "Edit Teeth" : "Select FDI"}</span>
+                    </button>
+                  </div>
 
-                {toothCodes.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5 p-2 bg-gray-50 border border-gray-200 rounded-xl">
-                    {toothCodes.map((code) => (
-                      <span
-                        key={code}
-                        className="px-2 py-0.5 rounded bg-black text-white font-mono font-bold text-xs"
-                      >
-                        {code}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <div
-                    onClick={() => setIsToothModalOpen(true)}
-                    className="p-2.5 rounded-xl border border-dashed border-gray-300 bg-gray-50/50 text-xs text-gray-400 italic cursor-pointer hover:bg-gray-100 hover:text-gray-600 transition"
-                  >
-                    Click to select affected teeth on FDI chart...
-                  </div>
-                )}
-              </div>
+                  {toothCodes.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 p-2 bg-gray-50 border border-gray-200 rounded-xl">
+                      {toothCodes.map((code) => (
+                        <span
+                          key={code}
+                          className="px-2 py-0.5 rounded bg-black text-white font-mono font-bold text-xs"
+                        >
+                          {code}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <div
+                      onClick={() => setIsToothModalOpen(true)}
+                      className="p-2.5 rounded-xl border border-dashed border-gray-300 bg-gray-50/50 text-xs text-gray-400 italic cursor-pointer hover:bg-gray-100 hover:text-gray-600 transition"
+                    >
+                      Click to select affected teeth on FDI chart...
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* 5. INVESTIGATIONS ADVISED */}
               <div>
@@ -1122,19 +1114,19 @@ export function PrescriptionBuilder({
                   label="INVESTIGATIONS ADVISED"
                   value={investigations}
                   onChange={setInvestigations}
-                  placeholder="X-rays, OPG, lab tests..."
+                  placeholder={specialtyDef.investigationsPlaceholder}
                   suggestions={ixSuggestions}
                   rows={2}
                 />
               </div>
 
-              {/* 6. CLINICAL HISTORY & PROCEDURE LOG */}
+              {/* 6. CLINICAL HISTORY / VITALS & PROCEDURE LOG */}
               <div>
                 <ClinicalAutocompleteInput
-                  label="CLINICAL HISTORY & PROCEDURE LOG"
+                  label={specialtyDef.procedureLogLabel}
                   value={sessionNotes}
                   onChange={setSessionNotes}
-                  placeholder="Type or search clinical history / procedure details (e.g. Access Opening, Canal BMP, Obturation)..."
+                  placeholder={specialtyDef.procedureLogPlaceholder}
                   suggestions={procSuggestions}
                   rows={3}
                 />
@@ -1622,7 +1614,11 @@ export function PrescriptionBuilder({
                 className="w-full py-3 px-4 rounded-xl bg-[#F4F4F5] hover:bg-[#E8EEF7] text-[#1C1C1E] hover:text-[#2A5CAA] font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <Armchair className="w-4.5 h-4.5 text-[#2A5CAA]" />
-                <span>Return to In-Chair Queue</span>
+                <span>
+                  {showToothChart && clinic.enableChairManagement !== false
+                    ? "Return to In-Chair Queue"
+                    : "Return to Live Patient Queue"}
+                </span>
               </Link>
 
               <button
@@ -1664,7 +1660,7 @@ export function PrescriptionBuilder({
       )}
 
       {/* 4. Tooth Selector Modal */}
-      {isToothModalOpen && (
+      {showToothChart && isToothModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-7 shadow-2xl border border-gray-300 space-y-4 animate-in zoom-in-95">
             <div className="flex items-center justify-between pb-3 border-b border-gray-200">

@@ -47,6 +47,8 @@ export default async function PublicQueueDisplayPage({
           id: schema.tenants.id,
           name: schema.tenants.name,
           slug: schema.tenants.slug,
+          specialty: schema.tenants.specialty,
+          enableChairManagement: schema.tenants.enableChairManagement,
           brandColor: schema.tenants.brandColor,
           tvDisplaySecret: schema.tenants.tvDisplaySecret,
         })
@@ -85,6 +87,8 @@ export default async function PublicQueueDisplayPage({
       tenantSlug={tenant.slug}
       secretKey={tenant.tvDisplaySecret || undefined}
       isPublic={true}
+      specialty={tenant.specialty}
+      enableChairManagement={tenant.enableChairManagement}
     />
   );
 }

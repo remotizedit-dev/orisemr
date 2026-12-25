@@ -29,6 +29,7 @@ export interface UpdateGeneralSettingsInput {
   rxTopMarginMm: number;
   invoicePaperSize: (typeof schema.paperSizeEnum.enumValues)[number];
   doctorPatientVisibilityMode?: "ISOLATED" | "COLLABORATIVE";
+  enableToothChart?: boolean;
 }
 
 import { invalidateTenantSessions } from "@/lib/session";
@@ -62,6 +63,7 @@ export async function updateGeneralSettingsAction(input: UpdateGeneralSettingsIn
       rxTopMarginMm: input.rxTopMarginMm,
       invoicePaperSize: input.invoicePaperSize,
       ...(input.doctorPatientVisibilityMode ? { doctorPatientVisibilityMode: input.doctorPatientVisibilityMode } : {}),
+      ...(input.enableToothChart !== undefined ? { enableToothChart: input.enableToothChart } : {}),
       updatedAt: new Date(),
     })
     .where(eq(schema.tenants.id, tenant.id));

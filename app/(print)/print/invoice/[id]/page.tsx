@@ -159,28 +159,37 @@ export default async function PrintInvoicePage({ params, searchParams }: Props) 
       </div>
 
       {/* Line Items Table */}
-      <table className="w-full text-left border-collapse mb-6">
-        <thead>
-          <tr className="border-b-2 border-black font-bold">
-            <th className="py-2">Item / Service</th>
-            <th className="py-2">Teeth</th>
-            <th className="py-2 text-center">Qty</th>
-            <th className="py-2 text-right">Unit Price</th>
-            <th className="py-2 text-right">Total</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-gray-300">
-          {items.map((it) => (
-            <tr key={it.id}>
-              <td className="py-2 font-medium">{it.description}</td>
-              <td className="py-2 font-mono">{it.toothCodes?.join(", ") || "—"}</td>
-              <td className="py-2 text-center">{it.quantity}</td>
-              <td className="py-2 text-right">{formatBdt(it.unitPriceBdt)}</td>
-              <td className="py-2 text-right font-bold">{formatBdt(it.totalBdt)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {(() => {
+        const showTeethCol =
+          tenant.enableToothChart ||
+          items.some((it) => it.toothCodes && it.toothCodes.length > 0);
+        return (
+          <table className="w-full text-left border-collapse mb-6">
+            <thead>
+              <tr className="border-b-2 border-black font-bold">
+                <th className="py-2">Item / Service</th>
+                {showTeethCol && <th className="py-2">Teeth</th>}
+                <th className="py-2 text-center">Qty</th>
+                <th className="py-2 text-right">Unit Price</th>
+                <th className="py-2 text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-300">
+              {items.map((it) => (
+                <tr key={it.id}>
+                  <td className="py-2 font-medium">{it.description}</td>
+                  {showTeethCol && (
+                    <td className="py-2 font-mono">{it.toothCodes?.join(", ") || "—"}</td>
+                  )}
+                  <td className="py-2 text-center">{it.quantity}</td>
+                  <td className="py-2 text-right">{formatBdt(it.unitPriceBdt)}</td>
+                  <td className="py-2 text-right font-bold">{formatBdt(it.totalBdt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        );
+      })()}
 
       {/* Financial Calculations */}
       <div className="flex justify-end mb-8">
