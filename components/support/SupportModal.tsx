@@ -45,7 +45,7 @@ export function SupportModal({
   triggerButton = true,
   userName = "Clinic User",
   userEmail = "",
-  tenantName = "Dental Clinic",
+  tenantName = "Medical Chamber",
 }: SupportModalProps) {
   const pathname = usePathname();
   const [internalIsOpen, setInternalIsOpen] = useState(false);

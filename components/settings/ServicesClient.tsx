@@ -131,8 +131,8 @@ export default function ServicesClient({ initialServices, specialty = "dental" }
 
     const finalCat =
       addCategory === "__new__"
-        ? addCustomCategory.trim() || "General Dentistry"
-        : addCategory || (categories[0] ?? "General Dentistry");
+        ? addCustomCategory.trim() || "General Consultation"
+        : addCategory || (categories[0] ?? "General Consultation");
 
     setIsCreating(true);
     try {
@@ -175,13 +175,13 @@ export default function ServicesClient({ initialServices, specialty = "dental" }
           <button
             type="button"
             onClick={() => {
-              setAddCategory(categories[0] || "General Dentistry");
+              setAddCategory(categories[0] || "General Consultation");
               setShowAddModal(true);
             }}
             className="px-4 py-2 rounded-xl bg-[#2A5CAA] hover:bg-[#1E4282] text-white text-xs font-semibold flex items-center gap-2 transition cursor-pointer shadow-xs shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>Add Procedure</span>
+            <span>Add {specDef.serviceSingularLabel}</span>
           </button>
         </div>
 
@@ -333,10 +333,10 @@ export default function ServicesClient({ initialServices, specialty = "dental" }
             <div className="px-6 py-4 border-b border-[#E4E4E7] flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-[#1C1C1E]">
-                  Add Dental Procedure
+                  Add {specDef.serviceSingularLabel}
                 </h3>
                 <p className="text-xs text-[#6B7280]">
-                  Add a procedure to your chamber billing &amp; booking catalog.
+                  Add a service or procedure to your chamber billing &amp; booking catalog.
                 </p>
               </div>
               <button
@@ -350,12 +350,12 @@ export default function ServicesClient({ initialServices, specialty = "dental" }
             <form onSubmit={handleCreateService} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
-                  Procedure Name: *
+                  Service / Procedure Name: *
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Composite Restoration (Class II)"
+                  placeholder="e.g. Specialist Consultation / ECG"
                   value={addName}
                   onChange={(e) => setAddName(e.target.value)}
                   className="w-full px-3 py-2 text-xs border border-[#E4E4E7] rounded-xl outline-none focus:border-[#2A5CAA]"
@@ -388,7 +388,7 @@ export default function ServicesClient({ initialServices, specialty = "dental" }
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Implantology, Pediatric Dentistry"
+                    placeholder="e.g. Consultation, Diagnostics"
                     value={addCustomCategory}
                     onChange={(e) => setAddCustomCategory(e.target.value)}
                     className="w-full px-3 py-2 text-xs border border-[#E4E4E7] rounded-xl outline-none focus:border-[#2A5CAA]"

@@ -113,7 +113,7 @@ export default function BroadcastsClient({
             Platform Broadcasts &amp; Announcements
           </h1>
           <p className="text-sm text-[#6B7280]">
-            Send system announcements, scheduled maintenance alerts, or policy updates to dental chambers.
+            Send system announcements, scheduled maintenance alerts, or policy updates to medical chambers.
           </p>
         </div>
       </div>

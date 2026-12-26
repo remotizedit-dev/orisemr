@@ -175,16 +175,16 @@ export function PrescriptionBuilder({
   adviceTemplates,
   quickTexts,
   clinic = {
-    name: "Smile Care Dental",
+    name: "Oris Medical Chamber",
     address: "House 24, Road 7, Dhanmondi, Dhaka 1205",
     phone: "01700000000",
     rxPrintLetterhead: true,
   },
   doctor = {
-    name: "Karim Mbappe",
+    name: "Karim Ahmed",
     doctorTitle: "Dr.",
-    doctorDegrees: "BDS (DU), PGT (OMS)",
-    doctorSpecialty: "Dental Surgeon",
+    doctorDegrees: "MBBS, FCPS",
+    doctorSpecialty: "Consultant Physician",
     doctorRegNo: "BMDC-0025",
   },
 }: PrescriptionBuilderProps) {

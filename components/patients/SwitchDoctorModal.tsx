@@ -137,7 +137,7 @@ export function SwitchDoctorModal({
                     Switch Attending Doctor
                   </h3>
                   <p className="text-xs text-[#64748B] font-medium">
-                    Reassign patient between chamber dentists
+                    Reassign patient between chamber doctors
                   </p>
                 </div>
               </div>
@@ -184,7 +184,7 @@ export function SwitchDoctorModal({
                 {availableDoctors.length === 0 ? (
                   <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-                    <span>No other active dentists found in this clinic to switch to.</span>
+                    <span>No other active doctors found in this clinic to switch to.</span>
                   </div>
                 ) : (
                   <div className="space-y-2">

@@ -2,9 +2,9 @@ import { getSystemSetting } from "@/lib/settings";
 import LandingPageClient from "@/components/landing/LandingPageClient";
 
 export const metadata = {
-  title: "Oris EMR — ফ্রি ডেমো ও অফার | Dental Chamber Software",
+  title: "Oris EMR — ফ্রি ডেমো ও অফার | Doctor & Medical Chamber Software",
   description:
-    "রোগী বসে আছে, আর আপনি প্রেসক্রিপশন লিখছেন? বাংলায় ডেন্টাল প্রেসক্রিপশন, ১ ক্লিকে ফলো-আপ ও টিভি সিরিয়াল কলিং। ৪ মাস মাত্র ২,০০০ টাকা।",
+    "রোগী বসে আছে, আর আপনি প্রেসক্রিপশন লিখছেন? সব বিশেষজ্ঞ ডাক্তার ও চেম্বারের জন্য বাংলায় ডিজিটাল প্রেসক্রিপশন, ১ ক্লিকে ফলো-আপ ও টিভি সিরিয়াল কলিং। ৪ মাস মাত্র ২,০০০ টাকা।",
 };
 
 export default async function DemoPage() {
@@ -15,4 +15,3 @@ export default async function DemoPage() {
 
   return <LandingPageClient initialVideoUrl={landingVideoUrl} />;
 }
-

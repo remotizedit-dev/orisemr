@@ -33,7 +33,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     href: "/app/settings/doctors",
     label: "Doctors & Rosters",
-    description: "Surgeons, schedules & slots",
+    description: "Doctors, schedules & slots",
     icon: UserCheck,
   },
   {
@@ -50,14 +50,14 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/app/settings/chairs",
-    label: "Chairs & Operatories",
-    description: "Active dental chairs setup",
+    label: "Rooms & Units",
+    description: "Consultation rooms & units",
     icon: Armchair,
   },
   {
     href: "/app/settings/services",
-    label: "Procedures & Pricing",
-    description: "Treatment fees & categories",
+    label: "Services & Pricing",
+    description: "Consultations & procedure fees",
     icon: Stethoscope,
   },
   {

@@ -211,9 +211,9 @@ export default function PatientsListClient({
                   setCurrentPage(1);
                 }}
                 className="px-3 py-2.5 rounded-2xl bg-white border border-[#E4E4E7] text-xs font-bold text-[#1C1C1E] focus:outline-none focus:border-[#2A5CAA] shadow-2xs cursor-pointer"
-                title="Filter patients by assigned dentist"
+                title="Filter patients by assigned doctor"
               >
-                <option value="all">All Dentists ({patients.length})</option>
+                <option value="all">All Doctors ({patients.length})</option>
                 {doctors.map((d) => (
                   <option key={d.id} value={d.id}>
                     {formatDoctorName(d.name)} ({patients.filter((p) => p.assignedDoctorId === d.id).length})
@@ -256,7 +256,7 @@ export default function PatientsListClient({
                         No patients matching &quot;<span className="font-semibold text-[#1C1C1E]">{search}</span>&quot;
                       </div>
                     ) : selectedDoctorFilter !== "all" ? (
-                      <div>No patients currently assigned to this dentist.</div>
+                      <div>No patients currently assigned to this doctor.</div>
                     ) : (
                       <div>
                         No patients registered yet. Click &quot;Register New Patient&quot; to create the first record.

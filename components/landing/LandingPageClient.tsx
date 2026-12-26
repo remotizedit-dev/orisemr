@@ -108,7 +108,7 @@ function BrandLogo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
           </span>
         </div>
         <span className="block text-[10px] sm:text-[11px] font-medium text-[#6B7280] tracking-tight">
-          Dental Chamber Software
+          Complete Doctor &amp; Clinic EMR
         </span>
       </div>
     </div>
@@ -253,7 +253,7 @@ export default function LandingPageClient({
 
       {/* 2. HERO SECTION (Pain/Outcome Hook, Single Primary WhatsApp CTA, Looping Rx Visual) */}
       <section className="relative pt-10 pb-14 sm:pt-16 sm:pb-20 overflow-hidden bg-gradient-to-b from-[#FFFFFF] via-[#F8FAFC] to-[#F1F5F9]">
-        {/* Ambient Dental Blue Glow */}
+        {/* Ambient Clinical Blue Glow */}
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] sm:w-[680px] h-[300px] bg-gradient-to-r from-[#2A5CAA]/15 via-[#38BDF8]/10 to-[#34D399]/15 blur-[100px] rounded-full pointer-events-none -z-10" />
 
         <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center">
@@ -265,7 +265,11 @@ export default function LandingPageClient({
             className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#E8EEF7] border border-[#2A5CAA]/20 text-[#2A5CAA] text-xs font-bold mb-5 shadow-xs"
           >
             <Sparkles className="w-3.5 h-3.5 text-[#2A5CAA]" />
-            <span>{lang === "bn" ? "বাংলাদেশী ডেন্টাল চেম্বার সফটওয়্যার" : "Dental Chamber SaaS for Bangladesh"}</span>
+            <span>
+              {lang === "bn"
+                ? "সব বিশেষজ্ঞ ডাক্তার ও মেডিকেল চেম্বারের পূর্ণাঙ্গ সফটওয়্যার"
+                : "Complete Multi-Specialty Doctor & Chamber EMR"}
+            </span>
           </motion.div>
 
           {/* Headline: Pain or Outcome Hook */}
@@ -331,6 +335,47 @@ export default function LandingPageClient({
             </a>
           </motion.div>
 
+          {/* Supported Specialties Strip */}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-1.5 max-w-3xl mx-auto text-[11px] font-semibold text-[#334155]">
+            {(lang === "bn"
+              ? [
+                  "মেডিসিন ও জিপি",
+                  "কার্ডিওলজি",
+                  "গাইনী ও অবস",
+                  "চর্ম ও এলার্জি",
+                  "ডায়াবেটিস ও হরমোন",
+                  "গ্যাস্ট্রো ও লিভার",
+                  "বক্ষব্যাধি ও অ্যাজমা",
+                  "কিডনি ও ইউরোলজি",
+                  "নিউরোলজি",
+                  "বাত ও অর্থোপেডিক্স",
+                  "শিশু রোগ",
+                  "নাক-কান-গলা ও চক্ষু",
+                ]
+              : [
+                  "General Practice",
+                  "Cardiology",
+                  "Gynecology",
+                  "Dermatology",
+                  "Endocrinology",
+                  "Gastroenterology",
+                  "Pulmonology",
+                  "Nephrology",
+                  "Neurology",
+                  "Rheumatology",
+                  "Hematology & Oncology",
+                  "Allergy & Infectious Disease",
+                ]
+            ).map((sp) => (
+              <span
+                key={sp}
+                className="px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] shadow-2xs"
+              >
+                {sp}
+              </span>
+            ))}
+          </div>
+
           {/* 3. OFFER STRIP (Directly Under Hero, Completely Transparent) */}
           <motion.div
             initial={{ opacity: 0, scale: 0.98 }}
@@ -372,7 +417,7 @@ export default function LandingPageClient({
 
             {/* Mockup Consultation Interface */}
             <div className="pt-4 grid grid-cols-1 md:grid-cols-12 gap-4">
-              {/* Patient & Tooth Info */}
+              {/* Patient & Vitals Info */}
               <div className="md:col-span-5 bg-[#F8FAFC] rounded-xl p-3.5 border border-gray-200 text-xs space-y-2.5">
                 <div>
                   <span className="text-[10px] uppercase font-bold text-gray-400 block">
@@ -386,18 +431,20 @@ export default function LandingPageClient({
 
                 <div className="pt-2 border-t border-gray-200">
                   <span className="text-[10px] uppercase font-bold text-gray-400 block mb-1">
-                    {lang === "bn" ? "আক্রান্ত দাঁত (FDI Chart)" : "Affected Tooth (FDI)"}
+                    {lang === "bn" ? "ভাইটালস ও ক্লিনিক্যাল ডায়াগনোসিস" : "Vitals & Clinical Diagnosis"}
                   </span>
-                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-red-50 text-red-700 border border-red-200 font-bold">
-                    <span>Tooth 16 (Upper Right First Molar)</span>
+                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-blue-50 text-[#2A5CAA] border border-blue-200 font-bold">
+                    <span>BP: 135/85 mmHg • Pulse: 78/min</span>
                   </div>
-                  <span className="block text-[11px] text-red-600 mt-1">
-                    {lang === "bn" ? "ডায়াগনোসিস: পাল্পাইটিস • রুট ক্যানেল থেরাপি" : "Diagnosis: Pulpitis • Root Canal Therapy"}
+                  <span className="block text-[11px] text-gray-700 font-medium mt-1">
+                    {lang === "bn"
+                      ? "ডায়াগনোসিস: হাইপারটেনশন ও অ্যাসিড পেপটিক ডিজিজ"
+                      : "Diagnosis: Essential Hypertension & Acid Peptic Disease"}
                   </span>
                 </div>
 
                 <div className="pt-2 border-t border-gray-200 flex justify-between items-center">
-                  <span className="text-gray-600">{lang === "bn" ? "চেয়ারসাইড ভিজিট ফি:" : "Chairside Visit Fee:"}</span>
+                  <span className="text-gray-600">{lang === "bn" ? "কনসালটেশন ভিজিট ফি:" : "Consultation Fee:"}</span>
                   <span className="font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">৳ ১,০০০</span>
                 </div>
               </div>
@@ -412,25 +459,25 @@ export default function LandingPageClient({
                   <div className="space-y-2">
                     <div className="p-2.5 rounded-lg bg-white border border-gray-200 flex justify-between items-start">
                       <div>
-                        <div className="font-bold text-gray-900">1. Tab. Moxaclav 625mg</div>
+                        <div className="font-bold text-gray-900">1. Tab. Bizoran 5/20mg</div>
                         <span className="text-[11px] text-gray-500">
-                          {lang === "bn" ? "অ্যান্টিবায়োটিক • ৫ দিন ভরা পেটে" : "Antibiotic • 5 days after food"}
+                          {lang === "bn" ? "রক্তচাপ নিয়ন্ত্রণ • নিয়মিত চলবে" : "Antihypertensive • Continue daily"}
                         </span>
                       </div>
                       <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded border border-emerald-200 text-xs">
-                        ১ + ০ + ১ (খাওয়ার পর)
+                        ০ + ০ + ১ (খাওয়ার পর)
                       </span>
                     </div>
 
                     <div className="p-2.5 rounded-lg bg-white border border-gray-200 flex justify-between items-start">
                       <div>
-                        <div className="font-bold text-gray-900">2. Tab. Naproxen 500mg</div>
+                        <div className="font-bold text-gray-900">2. Cap. Sergel 20mg</div>
                         <span className="text-[11px] text-gray-500">
-                          {lang === "bn" ? "ব্যথানাশক • ৩ দিন ব্যথা থাকলে" : "Pain Relief • 3 days if pain persists"}
+                          {lang === "bn" ? "গ্যাস্ট্রিক প্রটেকশন • ১৪ দিন" : "Gastroprotection • 14 days"}
                         </span>
                       </div>
                       <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded border border-emerald-200 text-xs">
-                        ১ + ০ + ১ (খাওয়ার পর)
+                        ১ + ০ + ১ (খাওয়ার ৩০ মি. আগে)
                       </span>
                     </div>
                   </div>
@@ -514,7 +561,7 @@ export default function LandingPageClient({
         </div>
       </section>
 
-      {/* 5. THREE HERO FEATURES (Big Visual Cards, What Dentists Care Most About) */}
+      {/* 5. THREE HERO FEATURES (Big Visual Cards, What Doctors Care Most About) */}
       <section id="features" className="py-14 sm:py-20 bg-[#F8FAFC]">
         <div className="max-w-5xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-2xl mx-auto mb-12">
@@ -522,7 +569,7 @@ export default function LandingPageClient({
               {lang === "bn" ? "প্রধান ফিচারসমূহ" : "Core Capabilities"}
             </span>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-[#1C1C1E] mt-2 tracking-tight">
-              {lang === "bn" ? "ডাক্তারদের সবচেয়ে পছন্দের ৩টি সুবিধা" : "The 3 Features Dentists Love Most"}
+              {lang === "bn" ? "ডাক্তারদের সবচেয়ে পছন্দের ৩টি সুবিধা" : "The 3 Features Doctors Love Most"}
             </h2>
             <p className="mt-2 text-sm sm:text-base text-gray-600">
               {lang === "bn"
@@ -544,8 +591,8 @@ export default function LandingPageClient({
                 </h3>
                 <p className="mt-2 text-sm text-gray-600 leading-relaxed">
                   {lang === "bn"
-                    ? "হাতে লেখার দিন শেষ! ড্রপডাউন থেকে ওষুধ বাছাই করলেই স্বয়ংক্রিয়ভাবে '১+০+১ ভরা পেটে ৫ দিন' বসে যায়। সাথে ড্রাগ অ্যালার্জি ওয়ার্নিং ও প্রিন্ট রেডি ফরম্যাট।"
-                    : "Select dental drugs with pre-configured Bangla dosage shortcuts (১+০+১ খাওয়ার পর). Includes automatic allergy warning and instant print layout."}
+                    ? "হাতে লেখার দিন শেষ! আপনার স্পেশালিটি অনুযায়ী রেডিমেড ওষুধ ও টেস্ট প্রিসেট থাকে। বাছাই করলেই স্বয়ংক্রিয়ভাবে '১+০+১ ভরা পেটে' বসে যায়। সাথে ড্রাগ অ্যালার্জি ওয়ার্নিং ও প্রিন্ট রেডি ফরম্যাট।"
+                    : "Select medicines from specialty-tailored catalogs with pre-configured Bangla dosage shortcuts (১+০+১ খাওয়ার পর). Includes automatic allergy warnings and instant print layout."}
                 </p>
                 <div className="mt-4 space-y-2 text-xs font-semibold text-gray-700">
                   <div className="flex items-center gap-2">
@@ -584,8 +631,8 @@ export default function LandingPageClient({
                 </h3>
                 <p className="mt-2 text-sm text-gray-600 leading-relaxed">
                   {lang === "bn"
-                    ? "রোগী ২য় বা ৩য় বার ফলো-আপে আসলে পুরোনো ফাইল খোঁজার প্রয়োজন নেই। ১ ক্লিকেই আগের প্রেসক্রিপশন ও দাঁতের তথ্য লোড হয়ে যায়। ডাক্তার শুধু নতুন নোট বা ওষুধ যোগ করবেন।"
-                    : "When a patient returns for recall, 1-click loads their previous prescription and tooth records. Doctor simply reviews and updates in seconds."}
+                    ? "রোগী ২য় বা ৩য় বার ফলো-আপে আসলে পুরোনো ফাইল খোঁজার প্রয়োজন নেই। ১ ক্লিকেই আগের প্রেসক্রিপশন ও রোগীর ইতিহাস লোড হয়ে যায়। ডাক্তার শুধু নতুন নোট বা ওষুধ আপডেট করবেন।"
+                    : "When a patient returns for follow-up, 1-click loads their previous prescription and clinical history. Doctor simply reviews and updates in seconds."}
                 </p>
                 <div className="mt-4 space-y-2 text-xs font-semibold text-gray-700">
                   <div className="flex items-center gap-2">
@@ -625,7 +672,7 @@ export default function LandingPageClient({
                 <p className="mt-2 text-sm text-gray-600 leading-relaxed">
                   {lang === "bn"
                     ? "চেম্বারের যেকোনো সাধারণ স্মার্ট টিভি বা মনিটরে টোকেন ও ডক্টর রুম নম্বর কল হয় অডিও সংকেত সহ। রিসেপশনে নাম ধরে চিৎকার শেষ, চেম্বার থাকে শান্ত ও পরিপাটি।"
-                    : "Display live patient tokens and assigned chairs on any smart TV with audio chimes. Eliminates reception shouting and maintains clinic decorum."}
+                    : "Display live patient tokens and doctor rooms on any smart TV with audio chimes. Eliminates reception shouting and maintains clinic decorum."}
                 </p>
                 <div className="mt-4 space-y-2 text-xs font-semibold text-gray-700">
                   <div className="flex items-center gap-2">
@@ -665,10 +712,10 @@ export default function LandingPageClient({
                   <Stethoscope className="w-4 h-4" />
                 </div>
                 <h4 className="text-xs font-bold text-gray-900">
-                  {lang === "bn" ? "FDI দাঁতের চার্ট" : "FDI Tooth Chart"}
+                  {lang === "bn" ? "২০+ স্পেশালিটি প্রিসেট" : "20+ Specialties"}
                 </h4>
                 <p className="text-[11px] text-gray-500 mt-1">
-                  {lang === "bn" ? "৩২ দাঁতের চার্ট" : "Adult 32-tooth"}
+                  {lang === "bn" ? "ওষুধ ও টেস্ট রেডি" : "Auto-preset drugs & tests"}
                 </p>
               </div>
 
@@ -677,7 +724,7 @@ export default function LandingPageClient({
                   <Calendar className="w-4 h-4" />
                 </div>
                 <h4 className="text-xs font-bold text-gray-900">
-                  {lang === "bn" ? "চেয়ার শিডিউলিং" : "Chair Buffer"}
+                  {lang === "bn" ? "স্মার্ট শিডিউলিং" : "Smart Slots"}
                 </h4>
                 <p className="text-[11px] text-gray-500 mt-1">
                   {lang === "bn" ? "ডাবল বুকিং মুক্ত" : "Zero overlap slots"}
@@ -759,7 +806,7 @@ export default function LandingPageClient({
             <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black shadow-inner">
               <iframe
                 src={formatYouTubeEmbedUrl(initialVideoUrl)}
-                title="Oris EMR Dental Chamber Software Walkthrough"
+                title="Oris EMR Doctor & Medical Chamber Software Walkthrough"
                 className="w-full h-full border-0"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 referrerPolicy="strict-origin-when-cross-origin"
@@ -790,12 +837,12 @@ export default function LandingPageClient({
               {lang === "bn" ? "ডাক্তারদের অভিজ্ঞতা" : "Doctor Feedback"}
             </span>
             <h2 className="text-2xl sm:text-3xl font-black text-[#1C1C1E] mt-2 tracking-tight">
-              {lang === "bn" ? "৫০+ ডেন্টাল চেম্বার ইতিমধ্যে ট্রায়াল দিচ্ছেন" : "50+ Dental Chambers Already on Board"}
+              {lang === "bn" ? "৫০+ বিশেষজ্ঞ চেম্বার ইতিমধ্যে ব্যবহার করছেন" : "50+ Medical Chambers Already on Board"}
             </h2>
             <p className="mt-1 text-sm text-gray-500">
               {lang === "bn"
-                ? "বাস্তব ডেন্টাল প্র্যাকটিসে ব্যবহারকারী সম্মানিত চিকিৎসকদের মতামত"
-                : "Honest feedback from practicing dentists in Bangladesh"}
+                ? "বাস্তব প্র্যাকটিসে ব্যবহারকারী সম্মানিত বিশেষজ্ঞ চিকিৎসকদের মতামত"
+                : "Honest feedback from practicing specialist doctors in Bangladesh"}
             </p>
           </div>
 
@@ -808,10 +855,10 @@ export default function LandingPageClient({
               </p>
               <div className="mt-4 pt-3 border-t border-gray-200">
                 <div className="font-bold text-xs text-[#1C1C1E]">
-                  {lang === "bn" ? "ড. তানভীর হোসেন (বিডিএস, পিজিটি)" : "Dr. Tanvir Hossain (BDS, PGT)"}
+                  {lang === "bn" ? "ড. তানভীর হোসেন (এমবিবিএস, এমডি - কার্ডিওলজি)" : "Dr. Tanvir Hossain (MBBS, MD - Cardiology)"}
                 </div>
                 <div className="text-[11px] text-gray-500">
-                  {lang === "bn" ? "ধানমন্ডি ডেন্টাল কেয়ার, ঢাকা" : "Dhanmondi Dental Care, Dhaka"}
+                  {lang === "bn" ? "ধানমন্ডি হার্ট ও মেডিসিন চেম্বার, ঢাকা" : "Dhanmondi Heart & Medicine Chamber, Dhaka"}
                 </div>
               </div>
             </div>
@@ -824,10 +871,10 @@ export default function LandingPageClient({
               </p>
               <div className="mt-4 pt-3 border-t border-gray-200">
                 <div className="font-bold text-xs text-[#1C1C1E]">
-                  {lang === "bn" ? "ড. সাদিয়া আফরিন (বিডিএস)" : "Dr. Sadia Afrin (BDS)"}
+                  {lang === "bn" ? "ড. সাদিয়া আফরিন (এমবিবিএস, এফসিপিএস - গাইনী)" : "Dr. Sadia Afrin (MBBS, FCPS - Gyne & Obs)"}
                 </div>
                 <div className="text-[11px] text-gray-500">
-                  {lang === "bn" ? "মিরপুর ডেন্টাল চেম্বার, ঢাকা" : "Mirpur Dental Chamber, Dhaka"}
+                  {lang === "bn" ? "মিরপুর উইমেন্স কেয়ার চেম্বার, ঢাকা" : "Mirpur Women's Care Chamber, Dhaka"}
                 </div>
               </div>
             </div>
@@ -840,10 +887,10 @@ export default function LandingPageClient({
               </p>
               <div className="mt-4 pt-3 border-t border-gray-200">
                 <div className="font-bold text-xs text-[#1C1C1E]">
-                  {lang === "bn" ? "ড. নাজমুল হক (বিডিএস)" : "Dr. Nazmul Haque (BDS)"}
+                  {lang === "bn" ? "ড. নাজমুল হক (এমবিবিএস, ডিডিভি - চর্ম ও এলার্জি)" : "Dr. Nazmul Haque (MBBS, DDV - Dermatology)"}
                 </div>
                 <div className="text-[11px] text-gray-500">
-                  {lang === "bn" ? "উত্তরা ডেন্টাল ক্লিনিক, ঢাকা" : "Uttara Dental Clinic, Dhaka"}
+                  {lang === "bn" ? "উত্তরা স্কিন অ্যান্ড এলার্জি সেন্টার, ঢাকা" : "Uttara Skin & Allergy Center, Dhaka"}
                 </div>
               </div>
             </div>
@@ -862,7 +909,7 @@ export default function LandingPageClient({
               {lang === "bn" ? "প্রচলিত খাতা বনাম Oris EMR" : "Paper Khata vs Oris EMR"}
             </h2>
             <p className="mt-1 text-sm text-gray-500">
-              {lang === "bn" ? "কেন প্রতিটি আধুনিক ডেন্টাল চেম্বার সফটওয়্যারে শিফট করছে" : "Why modern clinics are making the switch"}
+              {lang === "bn" ? "কেন প্রতিটি আধুনিক ডাক্তার চেম্বার সফটওয়্যারে শিফট করছে" : "Why modern medical chambers are making the switch"}
             </p>
           </div>
 
@@ -915,7 +962,7 @@ export default function LandingPageClient({
                 </div>
                 <div className="col-span-4 text-emerald-700 font-bold flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-                  <span>{lang === "bn" ? "সুনির্দিষ্ট চেয়ার স্লট ও বাফার" : "Clean non-overlapping slots"}</span>
+                  <span>{lang === "bn" ? "সুনির্দিষ্ট টাইম স্লট ও সিরিয়াল" : "Clean non-overlapping slots"}</span>
                 </div>
               </div>
 
@@ -1152,7 +1199,7 @@ export default function LandingPageClient({
                   {lang === "bn" ? "ফ্রি ডেমো রিকোয়েস্ট" : "Free Demo Request"}
                 </span>
                 <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                  {lang === "bn" ? "আপনার চেম্বারকে আজই ডিজিটাল করুন" : "Modernize Your Dental Practice Today"}
+                  {lang === "bn" ? "আপনার চেম্বারকে আজই ডিজিটাল করুন" : "Modernize Your Medical Chamber Today"}
                 </h3>
                 <p className="mt-2 text-xs sm:text-sm text-white/80 leading-relaxed">
                   {lang === "bn"

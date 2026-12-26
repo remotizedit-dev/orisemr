@@ -132,7 +132,7 @@ export function renderPatientWelcomeHtml(data: {
 
       <p style="font-size: 14px; color: #4B5563;">Please keep this card number handy for quick check-in, prescription tracking, and barcode scanning whenever you visit our clinic.</p>
       
-      <p style="margin-top: 30px; font-size: 12px; color: #8E8E93;">Warm regards,<br/>${data.clinicName}<br/>Powered by Oris Dental EMR</p>
+      <p style="margin-top: 30px; font-size: 12px; color: #8E8E93;">Warm regards,<br/>${data.clinicName}<br/>Powered by Oris EMR</p>
     </div>
   `;
 }
@@ -160,7 +160,7 @@ export function renderDueReminderHtml(data: {
       <p>You can settle this payment during your next visit at the clinic or via our reception desk (Cash, bKash, or Card).</p>
       ${data.clinicPhone ? `<p>For inquiries, please contact us at <strong>${data.clinicPhone}</strong>.</p>` : ""}
       
-      <p style="margin-top: 30px; font-size: 12px; color: #8E8E93;">Thank you for trusting ${data.clinicName}.<br/>Oris Dental EMR System</p>
+      <p style="margin-top: 30px; font-size: 12px; color: #8E8E93;">Thank you for trusting ${data.clinicName}.<br/>Oris EMR System</p>
     </div>
   `;
 }
@@ -180,7 +180,7 @@ export function renderAppointmentReminderHtml(data: {
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #1C1C1E; line-height: 1.6; border: 1px solid #E4E4E7; border-radius: 12px;">
       ${renderEmailHeader(data.clinicName, data.clinicLogoUrl)}
       <p>Dear <strong>${data.patientName}</strong>,</p>
-      <p>This is a reminder for your upcoming dental appointment ${data.is24h ? "tomorrow" : "today"}:</p>
+      <p>This is a reminder for your upcoming appointment ${data.is24h ? "tomorrow" : "today"}:</p>
       
       <div style="background-color: #EBF2FC; border-left: 4px solid #2A5CAA; padding: 16px; margin: 20px 0; border-radius: 4px;">
         <p style="margin: 4px 0;"><strong>Date & Time:</strong> ${data.displayTime}</p>
@@ -203,7 +203,7 @@ export function renderPasswordResetHtml(data: {
   data = escapeData(data);
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1C1C1E; line-height: 1.6; border: 1px solid #E4E4E7; border-radius: 12px;">
-      <h2 style="color: #2A5CAA; border-bottom: 2px solid #E4E4E7; padding-bottom: 12px;">Oris Dental EMR</h2>
+      <h2 style="color: #2A5CAA; border-bottom: 2px solid #E4E4E7; padding-bottom: 12px;">Oris EMR</h2>
       <p>Hello <strong>${data.userName}</strong>,</p>
       <p>We received a request to reset your Oris EMR account password. Click the button below to set a new password:</p>
       
@@ -235,17 +235,17 @@ export function renderAppointmentConfirmationHtml(data: {
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1C1C1E; line-height: 1.6; border: 1px solid #E4E4E7; border-radius: 12px;">
       ${renderEmailHeader(data.clinicName, data.clinicLogoUrl)}
       <p>Dear <strong>${data.patientName}</strong>,</p>
-      <p>${data.isConfirmed ? "Your dental appointment has been <strong>confirmed</strong>!" : "We have received your appointment booking request!"}</p>
+      <p>${data.isConfirmed ? "Your appointment has been <strong>confirmed</strong>!" : "We have received your appointment booking request!"}</p>
       
       <div style="background-color: #EBF2FC; border-left: 4px solid #2A5CAA; padding: 16px; margin: 20px 0; border-radius: 6px;">
         <p style="margin: 4px 0;"><strong>Date & Time:</strong> ${data.displayTime}</p>
-        <p style="margin: 4px 0;"><strong>Dentist:</strong> ${data.doctorName}</p>
+        <p style="margin: 4px 0;"><strong>Doctor:</strong> ${data.doctorName}</p>
         <p style="margin: 4px 0;"><strong>Appointment Reference:</strong> <span style="font-family: monospace; font-size: 14px; font-weight: bold; color: #2A5CAA;">${data.appointmentCode}</span></p>
         ${data.clinicAddress ? `<p style="margin: 4px 0;"><strong>Location:</strong> ${data.clinicAddress}</p>` : ""}
         ${data.clinicPhone ? `<p style="margin: 4px 0;"><strong>Chamber Phone:</strong> ${data.clinicPhone}</p>` : ""}
       </div>
 
-      <p>Please arrive 10 minutes prior to your scheduled time with any previous dental records or X-rays.</p>
+      <p>Please arrive 10 minutes prior to your scheduled time with any previous prescriptions or test reports.</p>
       
       <p style="margin-top: 30px; font-size: 12px; color: #8E8E93;">Warm regards,<br/>${data.clinicName}<br/>Powered by Oris EMR</p>
     </div>
@@ -385,7 +385,7 @@ export function renderPaymentReceiptHtml(data: {
       <div style="font-size: 12px; color: #6B7280; text-align: center; border-top: 1px solid #E4E4E7; padding-top: 16px; line-height: 1.5;">
         ${data.clinicAddress ? `<p style="margin: 2px 0;">${data.clinicAddress}</p>` : ""}
         ${data.clinicPhone ? `<p style="margin: 2px 0;">Contact: ${data.clinicPhone}</p>` : ""}
-        <p style="margin: 8px 0 0 0; color: #9CA3AF; font-size: 11px;">Thank you for your visit to ${data.clinicName}. Powered by Oris Dental EMR.</p>
+        <p style="margin: 8px 0 0 0; color: #9CA3AF; font-size: 11px;">Thank you for your visit to ${data.clinicName}. Powered by Oris EMR.</p>
       </div>
     </div>
   `;

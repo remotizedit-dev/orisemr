@@ -533,7 +533,7 @@ export function PatientProfileModal({
                               {formatDhakaDate(apt.startTime, "dd MMM yyyy, hh:mm a")}
                             </p>
                             <p className="text-xs text-[#6B7280]">
-                              Dentist: Dr. {apt.doctorName} • Ref: {apt.appointmentCode}
+                              Doctor: Dr. {apt.doctorName} • Ref: {apt.appointmentCode}
                             </p>
                           </div>
                         </div>

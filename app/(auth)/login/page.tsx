@@ -62,7 +62,7 @@ export default function LoginPage() {
             Sign in to Oris EMR
           </h1>
           <p className="mt-1 text-sm text-[#6B7280]">
-            Dental Chamber Management Portal
+            Doctor &amp; Medical Chamber Management Portal
           </p>
         </div>
 

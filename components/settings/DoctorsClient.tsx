@@ -408,7 +408,7 @@ export default function DoctorsClient({
             Chamber Doctors &amp; Individual Slot Schedules
           </h2>
           <p className="text-xs text-[#6B7280] mt-1">
-            Manage your clinic's dental surgeons, assigned appointment colors, BMDC credentials, and custom shift working hours.
+            Manage your clinic&apos;s specialist doctors, assigned appointment colors, BMDC credentials, and custom shift working hours.
           </p>
         </div>
 
@@ -429,7 +429,7 @@ export default function DoctorsClient({
             <Stethoscope className="w-10 h-10 text-[#6B7280] mx-auto" />
             <h3 className="text-sm font-bold text-[#1C1C1E]">No Doctors Registered</h3>
             <p className="text-xs text-[#6B7280] max-w-sm mx-auto">
-              Add your dental surgeons and consultants to begin booking patient appointments and managing their clinical rosters.
+              Add your doctors and consultants to begin booking patient appointments and managing their clinical rosters.
             </p>
             <button
               onClick={openAddModal}
@@ -478,7 +478,7 @@ export default function DoctorsClient({
                     </div>
 
                     <p className="text-xs text-[#6B7280] font-medium">
-                      {doc.doctorSpecialty || "Dental Surgeon"}
+                      {doc.doctorSpecialty || specDef.practitionerTitle}
                       {doc.doctorRegNo && ` • BMDC: ${doc.doctorRegNo}`}
                     </p>
 
@@ -564,7 +564,7 @@ export default function DoctorsClient({
             <div className="px-6 py-4 border-b border-[#E4E4E7] flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-[#1C1C1E]">
-                  Add Dental Surgeon
+                  Add {specDef.practitionerTitle}
                 </h3>
                 <p className="text-xs text-[#6B7280]">
                   Create doctor credentials and assign calendar identity.

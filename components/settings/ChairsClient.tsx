@@ -50,8 +50,8 @@ export default function ChairsClient({
       setEnableChairManagement(nextState);
       toast.success(
         nextState
-          ? "Dental Chair Tracking enabled! Multi-chair operatory management is active."
-          : "Dental Chair Tracking disabled! Clinic is now in Simple Chamber Mode (Direct Doctor Treatment)."
+          ? "Room / Unit Tracking enabled! Multi-room management is active."
+          : "Room / Unit Tracking disabled! Clinic is now in Simple Chamber Mode (Direct Doctor Consultation)."
       );
       router.refresh();
     } catch (err: any) {
@@ -68,7 +68,7 @@ export default function ChairsClient({
     try {
       setIsAdding(true);
       await createChairAction(newChairName.trim());
-      toast.success(`Dental chair "${newChairName.trim()}" added!`);
+      toast.success(`Room / Unit "${newChairName.trim()}" added!`);
       setNewChairName("");
       router.refresh();
     } catch (err: any) {
@@ -117,7 +117,7 @@ export default function ChairsClient({
             <div className="space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-base font-black text-[#1C1C1E]">
-                  Dental Chair Tracking
+                  Room &amp; Operatory Unit Tracking
                 </h2>
                 <span
                   className={`text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full ${
@@ -132,7 +132,7 @@ export default function ChairsClient({
               <p className="text-xs text-[#4B5563] max-w-2xl leading-relaxed">
                 {enableChairManagement ? (
                   <>
-                    Tracking individual dental chairs is currently <strong>Enabled</strong>. Useful if your clinic has multiple dental units (Chair 1, Chair 2, Surgery Chair) and you want to track which chair a patient is sitting in.
+                    Tracking individual consultation rooms or operatory units is currently <strong>Enabled</strong>. Useful if your clinic has multiple rooms/chairs (Room 1, Room 2) and you want to track which unit a patient is in.
                   </>
                 ) : (
                   <>
@@ -176,7 +176,7 @@ export default function ChairsClient({
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <h3 className="text-sm font-black text-[#1C1C1E] uppercase tracking-wider flex items-center gap-2">
-              <span>Chamber Dental Units</span>
+              <span>Chamber Rooms &amp; Units</span>
               {!enableChairManagement && (
                 <span className="text-[10px] text-[#6B7280] font-normal normal-case">
                   (Hidden from queue while Chair Tracking is disabled)
@@ -184,7 +184,7 @@ export default function ChairsClient({
               )}
             </h3>
             <p className="text-xs text-[#6B7280] mt-0.5">
-              Configure physical dental units and operatory names for your chamber.
+              Configure physical consultation rooms or operatory unit names for your chamber.
             </p>
           </div>
 

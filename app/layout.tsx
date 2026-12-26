@@ -23,11 +23,11 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Oris EMR — Multi-Tenant Dental Chamber Management",
+    default: "Oris EMR — Complete Doctor & Medical Chamber Software",
     template: "%s · Oris EMR",
   },
   description:
-    "Ultra-fast SaaS EMR for dental chambers in Bangladesh: patient cards, slot engine, live queue, Bangla prescriptions, and whole-Taka billing.",
+    "Complete SaaS EMR for doctors, specialists, and medical chambers in Bangladesh: Bangla prescriptions, 20+ specialty auto-presets, patient barcode cards, live TV queue, and whole-Taka billing.",
   icons: {
     icon: "/favicon.svg",
     apple: "/apple-icon",
