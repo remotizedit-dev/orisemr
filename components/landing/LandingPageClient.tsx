@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -32,7 +32,6 @@ import {
 } from "lucide-react";
 
 import { formatYouTubeEmbedUrl } from "@/lib/youtube";
-import { submitDemoLead } from "@/app/actions/lead";
 
 declare global {
   interface Window {
@@ -123,14 +122,6 @@ export default function LandingPageClient({
   // Language toggle state: Bangla (default) or English
   const [lang, setLang] = useState<"bn" | "en">("bn");
 
-  // Lead capture form state
-  const [leadName, setLeadName] = useState("");
-  const [leadPhone, setLeadPhone] = useState("");
-  const [leadArea, setLeadArea] = useState("");
-  const [formSubmitted, setFormSubmitted] = useState(false);
-  const [formError, setFormError] = useState("");
-  const [isPending, startTransition] = useTransition();
-
   // Marketing UTM tracking
   const [utmParams, setUtmParams] = useState<{
     source?: string;
@@ -169,43 +160,6 @@ export default function LandingPageClient({
     const utmTag = utmParams.source ? ` (Source: ${utmParams.source})` : "";
     const fullMsg = encodeURIComponent(`${baseMsg}${utmTag}`);
     window.open(`https://wa.me/8801920709034?text=${fullMsg}`, "_blank");
-  };
-
-  const handleLeadSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError("");
-
-    if (!leadPhone.trim() || leadPhone.trim().length < 8) {
-      setFormError(lang === "bn" ? "অনুগ্রহ করে আপনার সঠিক মোবাইল নম্বরটি লিখুন।" : "Please enter a valid phone number.");
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await submitDemoLead({
-        name: leadName,
-        phone: leadPhone,
-        chamberArea: leadArea,
-        source: "landing_callback_form",
-        utmSource: utmParams.source,
-        utmCampaign: utmParams.campaign,
-        utmMedium: utmParams.medium,
-      });
-
-      if (res.success) {
-        setFormSubmitted(true);
-        if (typeof window !== "undefined" && typeof window.fbq === "function") {
-          try {
-            window.fbq("track", "Lead", {
-              content_name: "Oris EMR Demo Callback",
-            });
-          } catch {
-            // Safe ignore
-          }
-        }
-      } else {
-        setFormError(res.message);
-      }
-    });
   };
 
   return (
@@ -326,12 +280,20 @@ export default function LandingPageClient({
               <ArrowRight className="w-4 h-4 ml-1" />
             </motion.button>
 
+            <Link
+              href="/booking"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 sm:py-4 rounded-xl bg-white hover:bg-[#EFF6FF] border border-[#CBD5E1] text-[#2A5CAA] font-bold text-sm sm:text-base shadow-xs transition"
+            >
+              <Calendar className="w-4 h-4 text-[#2A5CAA]" />
+              <span>{lang === "bn" ? "অনলাইনে ডেমো বুক করুন" : "Book Demo Online"}</span>
+            </Link>
+
             <a
               href="#video"
               className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#4B5563] hover:text-[#2A5CAA] px-4 py-2.5 rounded-lg hover:bg-white/80 transition"
             >
               <YoutubePlayIcon className="w-4 h-4 text-red-500" />
-              <span>{lang === "bn" ? "ভিডিও ডেমো দেখুন" : "Watch Demo Video"}</span>
+              <span>{lang === "bn" ? "ভিডিও দেখুন" : "Watch Video"}</span>
             </a>
           </motion.div>
 
@@ -1232,90 +1194,34 @@ export default function LandingPageClient({
                 </div>
               </div>
 
-              {/* Right Column: Lead Form Fallback */}
-              <div className="md:col-span-5 bg-white text-gray-900 p-5 rounded-2xl shadow-lg">
-                <h4 className="font-extrabold text-sm text-[#1C1C1E] mb-1">
-                  {lang === "bn" ? "কল পেতে ফোন নম্বর দিন" : "Request a Callback"}
-                </h4>
-                <p className="text-[11px] text-gray-500 mb-3">
-                  {lang === "bn" ? "আমাদের টিম দ্রুত আপনাকে কল করে ডেমো দেবে।" : "We will call you back to demonstrate."}
-                </p>
+              {/* Right Column: Dedicated Demo Booking Page CTA Card */}
+              <div className="md:col-span-5 bg-white text-gray-900 p-6 rounded-2xl shadow-lg space-y-4">
+                <div className="w-11 h-11 rounded-xl bg-[#E8EEF7] text-[#2A5CAA] flex items-center justify-center">
+                  <Calendar className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-base text-[#1C1C1E]">
+                    {lang === "bn"
+                      ? "সুবিধাজনক সময়ে লাইভ ডেমো বুক করুন"
+                      : "Schedule a Live Demo Call"}
+                  </h4>
+                  <p className="text-xs text-gray-600 mt-1 leading-relaxed">
+                    {lang === "bn"
+                      ? "আপনার নাম, স্পেশালিটি এবং পছন্দের সময় সিলেক্ট করে ডেমো বুকিং ফর্ম পূরণ করুন। আমাদের টিম আপনাকে কল করে সম্পূর্ণ সফটওয়্যার দেখাবে।"
+                      : "Select your medical specialty and preferred time on our dedicated demo booking page, and our team will call you back."}
+                  </p>
+                </div>
 
-                {formSubmitted ? (
-                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-center text-xs">
-                    <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-1.5" />
-                    <div className="font-bold text-emerald-800 text-sm">
-                      {lang === "bn" ? "ধন্যবাদ!" : "Thank you!"}
-                    </div>
-                    <p className="text-gray-600 mt-1">
-                      {lang === "bn" ? "আমাদের টিম দ্রুত আপনার সাথে যোগাযোগ করবে।" : "We will call you shortly."}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => handleWhatsAppClick("form_success_btn")}
-                      className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#25D366] text-white font-bold text-xs"
-                    >
-                      <WhatsAppIcon className="w-3.5 h-3.5 fill-white" />
-                      <span>{lang === "bn" ? "সরাসরি WhatsApp-এ কথা বলুন" : "Chat on WhatsApp now"}</span>
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleLeadSubmit} className="space-y-2.5">
-                    <div>
-                      <label className="block text-[11px] font-bold text-gray-700 mb-1">
-                        {lang === "bn" ? "ডাক্তার বা চেম্বারের নাম" : "Doctor / Chamber Name"}
-                      </label>
-                      <input
-                        type="text"
-                        value={leadName}
-                        onChange={(e) => setLeadName(e.target.value)}
-                        placeholder={lang === "bn" ? "যেমন: ড. তানভীর" : "e.g. Dr. Tanvir"}
-                        className="w-full px-3 py-2 text-xs rounded-lg border border-gray-300 focus:outline-none focus:border-[#2A5CAA]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-gray-700 mb-1">
-                        {lang === "bn" ? "মোবাইল নম্বর *" : "Phone Number *"}
-                      </label>
-                      <input
-                        type="tel"
-                        required
-                        value={leadPhone}
-                        onChange={(e) => setLeadPhone(e.target.value)}
-                        placeholder="01XXXXXXXXX"
-                        className="w-full px-3 py-2 text-xs rounded-lg border border-gray-300 focus:outline-none focus:border-[#2A5CAA]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-gray-700 mb-1">
-                        {lang === "bn" ? "এলাকা / জেলা" : "Chamber Location"}
-                      </label>
-                      <input
-                        type="text"
-                        value={leadArea}
-                        onChange={(e) => setLeadArea(e.target.value)}
-                        placeholder={lang === "bn" ? "যেমন: ধানমন্ডি, ঢাকা" : "e.g. Dhanmondi, Dhaka"}
-                        className="w-full px-3 py-2 text-xs rounded-lg border border-gray-300 focus:outline-none focus:border-[#2A5CAA]"
-                      />
-                    </div>
-
-                    {formError && (
-                      <p className="text-[11px] text-red-600 font-semibold">{formError}</p>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={isPending}
-                      className="w-full py-2.5 rounded-lg bg-[#2A5CAA] hover:bg-[#224b8c] text-white font-bold text-xs shadow transition cursor-pointer disabled:opacity-50"
-                    >
-                      {isPending
-                        ? (lang === "bn" ? "পাঠানো হচ্ছে..." : "Submitting...")
-                        : (lang === "bn" ? "ফ্রি ডেমোর জন্য কল বুক করুন" : "Book Free Demo Call")}
-                    </button>
-                  </form>
-                )}
+                <Link
+                  href="/booking"
+                  className="w-full py-3 px-4 rounded-xl bg-[#2A5CAA] hover:bg-[#224b8c] text-white font-bold text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-2"
+                >
+                  <span>
+                    {lang === "bn"
+                      ? "ডেমো বুকিং পেজে যান →"
+                      : "Open Demo Booking Page →"}
+                  </span>
+                </Link>
               </div>
             </div>
           </div>
@@ -1328,6 +1234,13 @@ export default function LandingPageClient({
           <BrandLogo size="sm" />
 
           <div className="flex items-center gap-4 text-xs text-gray-500 flex-wrap justify-center">
+            <Link
+              href="/booking"
+              className="text-[#2A5CAA] hover:underline font-bold"
+            >
+              {lang === "bn" ? "ডেমো বুকিং" : "Book Demo"}
+            </Link>
+            <span>&bull;</span>
             <a
               href="/ORIS_EMR_Doctor_Clinic_Brochure.pdf"
               download="ORIS_EMR_Doctor_Clinic_Brochure.pdf"

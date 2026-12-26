@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/session";
 import { setSystemSetting, getSystemSetting } from "@/lib/settings";
 import { extractYouTubeVideoId } from "@/lib/youtube";
+import { getDemoLeadsList, type DemoLeadStatus } from "@/app/actions/lead";
 
 export async function updateLandingVideoUrl(videoUrl: string) {
   await requireSuperAdmin();
@@ -23,4 +24,29 @@ export async function fetchLandingVideoUrl() {
     "landing_youtube_url",
     "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
   );
+}
+
+export async function updateDemoLeadStatusAction(
+  leadId: string,
+  status: DemoLeadStatus
+) {
+  await requireSuperAdmin();
+  const leads = await getDemoLeadsList();
+  const updated = leads.map((item) =>
+    item.id === leadId ? { ...item, status } : item
+  );
+  await setSystemSetting("demo_lead_requests", JSON.stringify(updated));
+  revalidatePath("/platform");
+  revalidatePath("/platform/leads");
+  return { success: true };
+}
+
+export async function deleteDemoLeadAction(leadId: string) {
+  await requireSuperAdmin();
+  const leads = await getDemoLeadsList();
+  const filtered = leads.filter((item) => item.id !== leadId);
+  await setSystemSetting("demo_lead_requests", JSON.stringify(filtered));
+  revalidatePath("/platform");
+  revalidatePath("/platform/leads");
+  return { success: true };
 }

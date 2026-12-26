@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Building2,
+  CalendarCheck,
   CreditCard,
   Layers,
   LayoutDashboard,
@@ -20,6 +21,11 @@ export function PlatformNav() {
       label: "Dashboard",
       icon: LayoutDashboard,
       exact: true,
+    },
+    {
+      href: "/platform/leads",
+      label: "Demo Requests",
+      icon: CalendarCheck,
     },
     {
       href: "/platform/tenants",

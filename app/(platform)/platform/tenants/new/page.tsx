@@ -9,6 +9,7 @@ import { createClinicAction } from "../actions";
 import {
   SPECIALTIES,
   getSpecialtyDefinition,
+  isValidSpecialtyKey,
   type SpecialtyKey,
 } from "@/lib/specialties";
 import { getSpecialtyPresetBundle } from "@/lib/specialty-presets";
@@ -38,6 +39,10 @@ export default function NewTenantPage() {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [shortCode, setShortCode] = useState("");
+  const [prefillPhone, setPrefillPhone] = useState("");
+  const [prefillEmail, setPrefillEmail] = useState("");
+  const [prefillAddress, setPrefillAddress] = useState("");
+  const [prefillAdminName, setPrefillAdminName] = useState("");
   const [doctorDegrees, setDoctorDegrees] = useState("BDS, PGT");
   const [doctorSpecialty, setDoctorSpecialty] = useState("Dental Surgeon");
   const [hasEditedDoctorFields, setHasEditedDoctorFields] = useState(false);
@@ -48,6 +53,44 @@ export default function NewTenantPage() {
 
   useEffect(() => {
     setAdminPassword(generateTempPassword());
+
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const qName = sp.get("name");
+      const qSpec = sp.get("specialty");
+      const qPhone = sp.get("phone");
+      const qEmail = sp.get("email");
+      const qAddress = sp.get("address");
+      const qAdminName = sp.get("adminName");
+
+      if (qSpec && isValidSpecialtyKey(qSpec)) {
+        setSpecialty(qSpec);
+        const def = getSpecialtyDefinition(qSpec);
+        setEnableToothChart(def.defaultEnableToothChart);
+        setDoctorDegrees(def.defaultDegrees);
+        setDoctorSpecialty(def.practitionerTitle);
+      }
+      if (qName) {
+        setName(qName);
+        setSlug(
+          qName
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "")
+        );
+        const acronym = qName
+          .split(/\s+/)
+          .map((w) => w[0])
+          .join("")
+          .toUpperCase()
+          .slice(0, 4);
+        if (acronym.length >= 2) setShortCode(acronym);
+      }
+      if (qPhone) setPrefillPhone(qPhone);
+      if (qEmail) setPrefillEmail(qEmail);
+      if (qAddress) setPrefillAddress(qAddress);
+      if (qAdminName) setPrefillAdminName(qAdminName);
+    }
   }, []);
 
   const currentSpecialtyDef = useMemo(
@@ -420,6 +463,8 @@ export default function NewTenantPage() {
               <input
                 type="text"
                 name="phone"
+                defaultValue={prefillPhone}
+                key={`phone-${prefillPhone}`}
                 placeholder="01712-345678"
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none focus:border-[#2A5CAA]"
               />
@@ -432,6 +477,8 @@ export default function NewTenantPage() {
               <input
                 type="email"
                 name="email"
+                defaultValue={prefillEmail}
+                key={`email-${prefillEmail}`}
                 placeholder="info@chamber.com"
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none focus:border-[#2A5CAA]"
               />
@@ -444,6 +491,8 @@ export default function NewTenantPage() {
               <input
                 type="text"
                 name="address"
+                defaultValue={prefillAddress}
+                key={`addr-${prefillAddress}`}
                 placeholder="House 12, Road 4, Dhanmondi, Dhaka"
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none focus:border-[#2A5CAA]"
               />
@@ -477,6 +526,8 @@ export default function NewTenantPage() {
                 type="text"
                 name="adminName"
                 required
+                defaultValue={prefillAdminName}
+                key={`aname-${prefillAdminName}`}
                 placeholder="Dr. Tanvir Ahmed"
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none focus:border-[#2A5CAA]"
               />
@@ -490,6 +541,8 @@ export default function NewTenantPage() {
                 type="email"
                 name="adminEmail"
                 required
+                defaultValue={prefillEmail}
+                key={`aemail-${prefillEmail}`}
                 placeholder="doctor@chamber.com"
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none focus:border-[#2A5CAA]"
               />

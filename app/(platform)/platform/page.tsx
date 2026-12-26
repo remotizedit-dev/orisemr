@@ -6,6 +6,7 @@ import { formatBdt } from "@/lib/utils";
 import {
   AlertTriangle,
   Building2,
+  CalendarCheck,
   CheckCircle2,
   CreditCard,
   DollarSign,
@@ -15,14 +16,20 @@ import {
   Clock,
 } from "lucide-react";
 import { getSystemSetting } from "@/lib/settings";
+import { getDemoLeadsList } from "@/app/actions/lead";
 import LandingVideoSettingsCard from "@/components/platform/LandingVideoSettingsCard";
+import DemoLeadsCard from "@/components/platform/DemoLeadsCard";
 
 export default async function PlatformDashboardPage() {
-  // 0. Fetch landing video configuration
-  const landingVideoUrl = await getSystemSetting(
-    "landing_youtube_url",
-    "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-  );
+  // 0. Fetch landing video configuration & incoming demo booking leads
+  const [landingVideoUrl, demoLeads] = await Promise.all([
+    getSystemSetting(
+      "landing_youtube_url",
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    ),
+    getDemoLeadsList(),
+  ]);
+  const newDemoLeadsCount = demoLeads.filter((l) => l.status === "NEW").length;
 
   // 1. Fetch clinic counts
   const allTenants = await db.select().from(schema.tenants);
@@ -94,7 +101,29 @@ export default async function PlatformDashboardPage() {
       </div>
 
       {/* Metric Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+        {/* Demo Requests */}
+        <div className="glass-panel p-5 rounded-2xl border border-[#E4E4E7]">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase text-[#6B7280] tracking-wider">
+              Demo Requests
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+              <CalendarCheck className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-3 flex items-baseline gap-2">
+            <span className="text-3xl font-extrabold text-[#1C1C1E]">
+              {demoLeads.length}
+            </span>
+            {newDemoLeadsCount > 0 && (
+              <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+                {newDemoLeadsCount} new
+              </span>
+            )}
+          </div>
+        </div>
+
         {/* Active Clinics */}
         <div className="glass-panel p-5 rounded-2xl border border-[#E4E4E7]">
           <div className="flex items-center justify-between">
@@ -173,6 +202,9 @@ export default async function PlatformDashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Incoming Demo Booking Requests from /booking */}
+      <DemoLeadsCard initialLeads={demoLeads} />
 
       {/* Newest Clinics List */}
       <div className="glass-panel rounded-2xl border border-[#E4E4E7] overflow-hidden">
