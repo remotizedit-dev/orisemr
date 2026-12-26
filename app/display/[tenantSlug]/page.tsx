@@ -69,6 +69,24 @@ export default async function PublicQueueDisplayPage({
     notFound();
   }
 
+  const [queueFeature] = await db
+    .select({
+      platformEnabled: schema.tenantFeatures.platformEnabled,
+      tenantEnabled: schema.tenantFeatures.tenantEnabled,
+    })
+    .from(schema.tenantFeatures)
+    .where(
+      and(
+        eq(schema.tenantFeatures.tenantId, tenant.id),
+        eq(schema.tenantFeatures.featureKey, "queue")
+      )
+    )
+    .limit(1);
+
+  if (queueFeature && (!queueFeature.platformEnabled || !queueFeature.tenantEnabled)) {
+    notFound();
+  }
+
   // Enforce secret key to protect patient queue and dental chair info from unauthorized public viewing
   if (!safeEqual(key, tenant.tvDisplaySecret)) {
     return <PrivateTvNoticeScreen tenantName={tenant.name} />;

@@ -9,6 +9,12 @@ import { generateRecordCode } from "@/lib/barcode/codes";
 import { canDoctorAccessPatient } from "@/lib/patient-privacy";
 import { can } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
+import { deleteCache } from "@/lib/cache";
+import {
+  MEDICINE_FORM_OPTIONS,
+  normalizeMedicineStrength,
+  type MedicineFormOption,
+} from "@/lib/prescription-format";
 
 export interface PrescriptionItemInput {
   medicineId: string;
@@ -583,14 +589,24 @@ export async function getPatientClinicalHistoryAction(patientId: string) {
       ? await db
           .select({
             prescriptionId: schema.prescriptionItems.prescriptionId,
+            medicineId: schema.prescriptionItems.medicineId,
             medicineLineSnapshot: schema.prescriptionItems.medicineLineSnapshot,
             dosageTextBn: schema.prescriptionItems.dosageTextBn,
             mealTimingTextBn: schema.prescriptionItems.mealTimingTextBn,
             durationTextBn: schema.prescriptionItems.durationTextBn,
             customInstruction: schema.prescriptionItems.customInstruction,
             sortOrder: schema.prescriptionItems.sortOrder,
+            brandName: schema.medicines.brandName,
+            genericName: schema.medicines.genericName,
+            strength: schema.medicines.strength,
+            form: schema.medicines.form,
+            drugClass: schema.medicines.drugClass,
           })
           .from(schema.prescriptionItems)
+          .leftJoin(
+            schema.medicines,
+            eq(schema.prescriptionItems.medicineId, schema.medicines.id)
+          )
           .where(inArray(schema.prescriptionItems.prescriptionId, rxIds))
           .orderBy(schema.prescriptionItems.sortOrder)
       : [];
@@ -792,6 +808,71 @@ export async function deletePrescriptionAction(prescriptionId: string) {
   revalidatePath(`/app/patients/${result.patientId}`);
 
   return { success: true, rxCode: result.rxCode };
+}
+
+export async function quickCreateMedicineOnRxAction(input: {
+  brandName?: string;
+  genericName?: string;
+  strength?: string;
+  form?: string;
+  drugClass?: string;
+}) {
+  const { tenant, user } = await requireClinicStaff();
+
+  const canPrescribe =
+    (user.isDoctor ||
+      user.role === "DOCTOR" ||
+      user.role === "TENANT_ADMIN" ||
+      user.role === "SUPER_ADMIN") &&
+    user.role !== "RECEPTIONIST";
+
+  if (!canPrescribe) {
+    throw new Error("Only doctors or clinic administrators can add medicines.");
+  }
+
+  const rawBrand = (input.brandName || "").trim();
+  const rawGeneric = (input.genericName || "").trim();
+
+  if (!rawBrand && !rawGeneric) {
+    throw new Error("Medicine name is required.");
+  }
+
+  const cleanBrand = rawBrand || null;
+  const cleanGeneric = rawGeneric || rawBrand;
+  const cleanStrength = normalizeMedicineStrength(input.strength) || null;
+  const cleanForm: MedicineFormOption = (
+    MEDICINE_FORM_OPTIONS as readonly string[]
+  ).includes(input.form || "")
+    ? (input.form as MedicineFormOption)
+    : "tablet";
+  const cleanDrugClass = (input.drugClass || "").trim() || null;
+
+  const [created] = await db
+    .insert(schema.medicines)
+    .values({
+      tenantId: tenant.id,
+      source: "custom",
+      brandName: cleanBrand,
+      genericName: cleanGeneric,
+      strength: cleanStrength,
+      form: cleanForm,
+      drugClass: cleanDrugClass,
+      isActive: true,
+    })
+    .returning({
+      id: schema.medicines.id,
+      brandName: schema.medicines.brandName,
+      genericName: schema.medicines.genericName,
+      strength: schema.medicines.strength,
+      form: schema.medicines.form,
+      drugClass: schema.medicines.drugClass,
+    });
+
+  await deleteCache(`catalog:prescription:${tenant.id}`);
+  revalidatePath("/app/prescriptions/new");
+  revalidatePath("/app/settings/prescriptions");
+
+  return created;
 }
 
 

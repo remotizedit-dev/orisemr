@@ -11,19 +11,30 @@ import {
   Settings,
   Users,
 } from "lucide-react";
+import type { ModuleKey, TenantModulesMap } from "@/lib/modules";
 
 interface TenantSidebarNavProps {
   userRole: string;
   brandColor?: string | null;
+  enabledModules?: TenantModulesMap;
 }
 
 export function TenantSidebarNav({
   userRole,
   brandColor = "#2A5CAA",
+  enabledModules,
 }: TenantSidebarNavProps) {
   const pathname = usePathname();
 
-  const navItems = [
+  const navItems: Array<{
+    href: string;
+    label: string;
+    icon: typeof LayoutDashboard;
+    exact?: boolean;
+    isLiveQueue?: boolean;
+    adminOnly?: boolean;
+    moduleKey?: ModuleKey;
+  }> = [
     {
       href: "/app",
       label: "Dashboard",
@@ -35,11 +46,13 @@ export function TenantSidebarNav({
       label: "Live Queue",
       icon: Layers,
       isLiveQueue: true,
+      moduleKey: "queue",
     },
     {
       href: "/app/appointments",
       label: "Appointments",
       icon: Calendar,
+      moduleKey: "appointments",
     },
     {
       href: "/app/patients",
@@ -55,6 +68,7 @@ export function TenantSidebarNav({
       href: "/app/billing",
       label: "Billing & Invoices",
       icon: CreditCard,
+      moduleKey: "billing",
     },
     {
       href: "/app/settings",
@@ -68,6 +82,9 @@ export function TenantSidebarNav({
     <nav className="p-3.5 space-y-1.5">
       {navItems.map((item) => {
         if (item.adminOnly && userRole !== "TENANT_ADMIN") return null;
+        if (item.moduleKey && enabledModules && !enabledModules[item.moduleKey]) {
+          return null;
+        }
 
         const isActive = item.exact
           ? pathname === item.href

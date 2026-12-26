@@ -14,6 +14,7 @@ import {
   Trash2,
   Stethoscope,
   ArrowRightLeft,
+  FileText,
 } from "lucide-react";
 import { EditPatientModal } from "./EditPatientModal";
 import { DeletePatientModal } from "./DeletePatientModal";
@@ -43,6 +44,7 @@ interface DoctorOption {
 interface PatientsListClientProps {
   initialPatients: PatientRow[];
   isPureDoctor?: boolean;
+  canPrescribe?: boolean;
   currentDoctorName?: string;
   doctors?: DoctorOption[];
   visibilityMode?: "ISOLATED" | "COLLABORATIVE";
@@ -51,6 +53,7 @@ interface PatientsListClientProps {
 export default function PatientsListClient({
   initialPatients,
   isPureDoctor = false,
+  canPrescribe = false,
   currentDoctorName,
   doctors = [],
   visibilityMode = "ISOLATED",
@@ -339,6 +342,17 @@ export default function PatientsListClient({
                     </td>
                     <td className="py-4 px-5 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {canPrescribe && (
+                          <Link
+                            href={`/app/prescriptions/new?patientId=${p.id}`}
+                            prefetch={false}
+                            className="px-3 py-1.5 rounded-xl bg-[#EBF2FC] hover:bg-[#2A5CAA] text-[#2A5CAA] hover:text-white text-xs font-bold inline-flex items-center gap-1 transition shadow-2xs"
+                            title={`Write Digital Prescription for ${p.name}`}
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            <span>Write Rx</span>
+                          </Link>
+                        )}
                         <Link
                           href={`/app/patients/${p.id}`}
                           prefetch={false}

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { PublicBookingClient } from "./PublicBookingClient";
@@ -49,9 +49,10 @@ export default async function PublicBookingPage({
 
       if (!tenant) return null;
 
-      const [[feature], services, doctors] = await Promise.all([
+      const [featureRows, services, doctors] = await Promise.all([
         db
           .select({
+            featureKey: schema.tenantFeatures.featureKey,
             platformEnabled: schema.tenantFeatures.platformEnabled,
             tenantEnabled: schema.tenantFeatures.tenantEnabled,
           })
@@ -59,10 +60,12 @@ export default async function PublicBookingPage({
           .where(
             and(
               eq(schema.tenantFeatures.tenantId, tenant.id),
-              eq(schema.tenantFeatures.featureKey, "public_booking")
+              inArray(schema.tenantFeatures.featureKey, [
+                "public_booking",
+                "appointments",
+              ])
             )
-          )
-          .limit(1),
+          ),
         db
           .select({
             id: schema.services.id,
@@ -98,7 +101,9 @@ export default async function PublicBookingPage({
           .orderBy(schema.users.sortOrder),
       ]);
 
-      const isFeatureDisabled = feature && (!feature.platformEnabled || !feature.tenantEnabled);
+      const isFeatureDisabled = featureRows.some(
+        (f) => !f.platformEnabled || !f.tenantEnabled
+      );
 
       return {
         tenant,

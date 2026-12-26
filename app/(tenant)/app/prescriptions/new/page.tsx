@@ -12,6 +12,7 @@ import { ShieldAlert } from "lucide-react";
 import { canDoctorAccessPatient } from "@/lib/patient-privacy";
 import { getFileUrl } from "@/lib/s3";
 import { getSpecialtyDefinition } from "@/lib/specialties";
+import { extractStrengthFromSnapshot } from "@/lib/prescription-format";
 
 /**
  * Cache chamber clinical catalogs (medicines, dosage patterns, timings, durations, advice, quick texts)
@@ -136,7 +137,7 @@ export default async function NewPrescriptionPage({
 }: {
   searchParams: Promise<{ patientId?: string; appointmentId?: string }>;
 }) {
-  const { tenant, user } = await requireClinicStaff();
+  const { tenant, user, enabledModules } = await requireClinicStaff();
 
   const canPrescribe =
     (user.isDoctor ||
@@ -253,9 +254,11 @@ export default async function NewPrescriptionPage({
     );
   }
 
-  // Fetch patient clinical attachments (radiographs, scans, reports) for this patient only
+  // Fetch patient clinical attachments (when reports enabled) and latest Rx in parallel
   const [attachmentsData, [latestRx]] = await Promise.all([
-    getPatientAttachmentsAction(patient.id),
+    enabledModules.reports
+      ? getPatientAttachmentsAction(patient.id)
+      : Promise.resolve([]),
     db
       .select({
         id: schema.prescriptions.id,
@@ -362,7 +365,12 @@ export default async function NewPrescriptionPage({
         medicineId: pi.medicineId,
         brandName: pi.brandName,
         genericName: pi.genericName,
-        strength: pi.strength,
+        strength: extractStrengthFromSnapshot(pi.medicineLineSnapshot, {
+          form: pi.form,
+          brandName: pi.brandName,
+          genericName: pi.genericName,
+          fallbackStrength: pi.strength,
+        }),
         form: pi.form,
         drugClass: pi.drugClass,
         dosagePatternId: pi.dosagePatternId || undefined,
@@ -420,6 +428,7 @@ export default async function NewPrescriptionPage({
             user.doctorSpecialty || getSpecialtyDefinition(tenant.specialty).practitionerTitle,
           doctorRegNo: user.doctorRegNo || "BMDC-Reg",
         }}
+        enabledModules={enabledModules}
       />
     </div>
   );

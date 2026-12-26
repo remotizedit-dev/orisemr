@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -10,7 +11,10 @@ export const metadata = {
 };
 
 export default async function LiveQueuePage() {
-  const { tenant, user } = await requireClinicStaff();
+  const { tenant, user, enabledModules } = await requireClinicStaff();
+  if (!enabledModules.queue) {
+    redirect("/app");
+  }
 
   const formattedItems = await fetchTodayQueueItems(tenant.id);
 

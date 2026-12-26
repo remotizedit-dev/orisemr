@@ -15,6 +15,7 @@ import {
 import { EditPatientModal, type EditablePatientData } from "./EditPatientModal";
 import { DeletePatientModal } from "./DeletePatientModal";
 import { SwitchDoctorModal } from "./SwitchDoctorModal";
+import type { TenantModulesMap } from "@/lib/modules";
 
 interface PatientHeaderActionsProps {
   patient: EditablePatientData;
@@ -23,6 +24,7 @@ interface PatientHeaderActionsProps {
   assignedDoctorName?: string | null;
   doctors?: { id: string; name: string }[];
   canSwitchDoctor?: boolean;
+  enabledModules?: TenantModulesMap;
 }
 
 export function PatientHeaderActions({
@@ -32,6 +34,7 @@ export function PatientHeaderActions({
   assignedDoctorName,
   doctors,
   canSwitchDoctor = true,
+  enabledModules,
 }: PatientHeaderActionsProps) {
   const router = useRouter();
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -51,21 +54,25 @@ export function PatientHeaderActions({
           </Link>
         )}
 
-        <Link
-          href={`/app/appointments/new?patientId=${patient.id}`}
-          className="px-3 py-2 rounded-xl bg-white border border-[#E4E4E7] text-[#1C1C1E] hover:bg-[#F4F4F5] font-semibold text-xs flex items-center gap-1.5 shadow-2xs transition"
-        >
-          <Calendar className="w-3.5 h-3.5 text-[#2A5CAA]" />
-          <span>Book Visit</span>
-        </Link>
+        {(!enabledModules || enabledModules.appointments) && (
+          <Link
+            href={`/app/appointments/new?patientId=${patient.id}`}
+            className="px-3 py-2 rounded-xl bg-white border border-[#E4E4E7] text-[#1C1C1E] hover:bg-[#F4F4F5] font-semibold text-xs flex items-center gap-1.5 shadow-2xs transition"
+          >
+            <Calendar className="w-3.5 h-3.5 text-[#2A5CAA]" />
+            <span>Book Visit</span>
+          </Link>
+        )}
 
-        <Link
-          href={`/app/billing/new?patientId=${patient.id}`}
-          className="px-3 py-2 rounded-xl bg-white border border-[#E4E4E7] text-[#1C1C1E] hover:bg-[#F4F4F5] font-semibold text-xs flex items-center gap-1.5 shadow-2xs transition"
-        >
-          <CreditCard className="w-3.5 h-3.5 text-[#FF9F0A]" />
-          <span>New Invoice</span>
-        </Link>
+        {(!enabledModules || enabledModules.billing) && (
+          <Link
+            href={`/app/billing/new?patientId=${patient.id}`}
+            className="px-3 py-2 rounded-xl bg-white border border-[#E4E4E7] text-[#1C1C1E] hover:bg-[#F4F4F5] font-semibold text-xs flex items-center gap-1.5 shadow-2xs transition"
+          >
+            <CreditCard className="w-3.5 h-3.5 text-[#FF9F0A]" />
+            <span>New Invoice</span>
+          </Link>
+        )}
 
         <Link
           href={`/print/card/${patient.id}`}

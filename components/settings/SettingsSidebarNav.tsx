@@ -13,6 +13,7 @@ import {
   Pill,
   ChevronRight,
 } from "lucide-react";
+import type { TenantModulesMap } from "@/lib/modules";
 
 interface NavItem {
   href: string;
@@ -20,20 +21,21 @@ interface NavItem {
   description: string;
   icon: React.ComponentType<{ className?: string }>;
   exact?: boolean;
+  isVisible?: (modules: TenantModulesMap) => boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
   {
     href: "/app/settings",
-    label: "General & Booking",
-    description: "Clinic profile, reminders, buffers",
+    label: "General & Chamber",
+    description: "Chamber profile, print & preferences",
     icon: Building2,
     exact: true,
   },
   {
     href: "/app/settings/doctors",
     label: "Doctors & Rosters",
-    description: "Doctors, schedules & slots",
+    description: "Doctors, degrees & BMDC profile",
     icon: UserCheck,
   },
   {
@@ -47,18 +49,21 @@ const NAV_ITEMS: NavItem[] = [
     label: "Working Hours & Shifts",
     description: "Clinic opening & weekly shifts",
     icon: Clock,
+    isVisible: (m) => m.appointments,
   },
   {
     href: "/app/settings/chairs",
     label: "Rooms & Units",
     description: "Consultation rooms & units",
     icon: Armchair,
+    isVisible: (m) => m.queue || m.appointments,
   },
   {
     href: "/app/settings/services",
     label: "Services & Pricing",
     description: "Consultations & procedure fees",
     icon: Stethoscope,
+    isVisible: (m) => m.billing || m.appointments,
   },
   {
     href: "/app/settings/prescriptions",
@@ -74,14 +79,21 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-export default function SettingsSidebarNav() {
+export default function SettingsSidebarNav({
+  enabledModules,
+}: {
+  enabledModules?: TenantModulesMap;
+}) {
   const pathname = usePathname();
+  const visibleItems = enabledModules
+    ? NAV_ITEMS.filter((item) => !item.isVisible || item.isVisible(enabledModules))
+    : NAV_ITEMS;
 
   return (
     <div className="w-full">
       {/* Mobile / Tablet Horizontal Scrollable Strip (< lg) */}
       <div className="flex lg:hidden items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-        {NAV_ITEMS.map((item) => {
+        {visibleItems.map((item) => {
           const isActive = item.exact
             ? pathname === item.href
             : pathname.startsWith(item.href);
@@ -113,7 +125,7 @@ export default function SettingsSidebarNav() {
           </p>
         </div>
 
-        {NAV_ITEMS.map((item) => {
+        {visibleItems.map((item) => {
           const isActive = item.exact
             ? pathname === item.href
             : pathname.startsWith(item.href);

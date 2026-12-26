@@ -14,14 +14,29 @@ import {
 } from "@/lib/specialties";
 import { getSpecialtyPresetBundle } from "@/lib/specialty-presets";
 import {
+  CORE_ALWAYS_ON_MODULES,
+  DEFAULT_ENABLED_MODULES,
+  MODULE_DEFINITIONS,
+  MODULE_PACKAGES,
+  detectModulePackage,
+  getModulePackagePreset,
+  isValidModulePackageKey,
+  normalizeModulesMap,
+  type ModuleKey,
+  type ModulePackageKey,
+  type TenantModulesMap,
+} from "@/lib/modules";
+import {
   AlertCircle,
   ArrowLeft,
+  Boxes,
   Building2,
   CheckCircle2,
   CreditCard,
   EyeOff,
   Globe,
   Loader2,
+  Lock,
   Pill,
   Search,
   Sparkles,
@@ -34,6 +49,12 @@ export default function NewTenantPage() {
   const [specialty, setSpecialty] = useState<SpecialtyKey>("dental");
   const [specialtyFilter, setSpecialtyFilter] = useState("");
   const [enableToothChart, setEnableToothChart] = useState(true);
+  const [enabledModules, setEnabledModules] = useState<TenantModulesMap>({
+    ...DEFAULT_ENABLED_MODULES,
+  });
+  const [planName, setPlanName] = useState("Standard");
+  const [priceBdt, setPriceBdt] = useState<number>(2000);
+  const [hasEditedPlanFields, setHasEditedPlanFields] = useState(false);
 
   const [isDoctor, setIsDoctor] = useState(true);
   const [name, setName] = useState("");
@@ -62,6 +83,14 @@ export default function NewTenantPage() {
       const qEmail = sp.get("email");
       const qAddress = sp.get("address");
       const qAdminName = sp.get("adminName");
+      const qPackage = sp.get("package");
+
+      if (qPackage && isValidModulePackageKey(qPackage)) {
+        const pkg = getModulePackagePreset(qPackage);
+        setEnabledModules(normalizeModulesMap(pkg.modules));
+        setPlanName(pkg.recommendedPlanName);
+        setPriceBdt(pkg.recommendedPriceBdt);
+      }
 
       if (qSpec && isValidSpecialtyKey(qSpec)) {
         setSpecialty(qSpec);
@@ -124,6 +153,29 @@ export default function NewTenantPage() {
     );
   }, [specialtyFilter]);
 
+  const activeModulePackage = useMemo(
+    () => detectModulePackage(enabledModules),
+    [enabledModules]
+  );
+
+  const handleSelectModulePackage = (pkgKey: ModulePackageKey) => {
+    const pkg = getModulePackagePreset(pkgKey);
+    setEnabledModules(normalizeModulesMap(pkg.modules));
+    if (!hasEditedPlanFields) {
+      setPlanName(pkg.recommendedPlanName);
+      setPriceBdt(pkg.recommendedPriceBdt);
+    }
+  };
+
+  const handleToggleIndividualModule = (modKey: ModuleKey) => {
+    setEnabledModules((prev) =>
+      normalizeModulesMap({
+        ...prev,
+        [modKey]: !prev[modKey],
+      })
+    );
+  };
+
   const handleSelectSpecialty = (nextKey: SpecialtyKey) => {
     setSpecialty(nextKey);
     const def = getSpecialtyDefinition(nextKey);
@@ -164,6 +216,11 @@ export default function NewTenantPage() {
       const formData = new FormData(e.currentTarget);
       formData.set("specialty", specialty);
       formData.set("enableToothChart", enableToothChart ? "true" : "false");
+      formData.set(
+        "modulePackage",
+        activeModulePackage === "custom" ? "" : activeModulePackage
+      );
+      formData.set("enabledModulesJson", JSON.stringify(enabledModules));
 
       const res = await createClinicAction(formData);
 
@@ -360,12 +417,135 @@ export default function NewTenantPage() {
           </div>
         </div>
 
-        {/* Section 1: Clinic Profile */}
+        {/* Section 1B: EMR Module Package & Feature Selection */}
+        <div className="glass-panel p-6 rounded-2xl border border-[#E4E4E7] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#E4E4E7]">
+            <div className="flex items-center gap-2">
+              <Boxes className="w-4 h-4 text-[#2A5CAA]" />
+              <h2 className="text-sm font-bold uppercase tracking-wider text-[#1C1C1E]">
+                2. EMR Module Package (Digital Rx Only vs Full Suite)
+              </h2>
+            </div>
+            <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#EBF2FC] text-[#2A5CAA] border border-[#2A5CAA]/20">
+              {activeModulePackage === "custom"
+                ? "Custom Module Selection"
+                : MODULE_PACKAGES.find((p) => p.key === activeModulePackage)?.name}
+            </span>
+          </div>
+
+          <p className="text-xs text-[#6B7280]">
+            Choose a streamlined module package for doctors who only want <strong>Patient + Digital Rx</strong>, or enable scheduling, live TV queue, and billing modules as needed. You can change modules anytime later.
+          </p>
+
+          {/* 4 Package Preset Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {MODULE_PACKAGES.map((pkg) => {
+              const isSelected = activeModulePackage === pkg.key;
+              return (
+                <button
+                  key={pkg.key}
+                  type="button"
+                  onClick={() => handleSelectModulePackage(pkg.key)}
+                  className={`p-4 rounded-2xl border text-left transition cursor-pointer flex flex-col justify-between gap-2 ${
+                    isSelected
+                      ? "bg-[#EBF2FC] border-[#2A5CAA] ring-1 ring-[#2A5CAA] shadow-xs"
+                      : "bg-white border-[#E4E4E7] hover:border-[#2A5CAA]/40"
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-extrabold text-[#1C1C1E]">
+                        {pkg.name}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#CBD5E1] text-[#334155]">
+                          {pkg.badge}
+                        </span>
+                        {isSelected && (
+                          <CheckCircle2 className="w-4 h-4 text-[#2A5CAA]" />
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-xs font-bold text-[#2A5CAA]">{pkg.tagline}</p>
+                    <p className="text-[11px] text-[#6B7280] leading-relaxed">
+                      {pkg.description}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Core Always Included + Fine-Grained Module Checkboxes */}
+          <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-800">
+                <Lock className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Core Always Included:</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {CORE_ALWAYS_ON_MODULES.map((core) => (
+                  <span
+                    key={core.key}
+                    className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200"
+                  >
+                    ✓ {core.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B] block mb-2">
+                Optional Add-On Modules (Customize Anytime):
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {MODULE_DEFINITIONS.map((mod) => {
+                  const isLockedOff =
+                    mod.requires?.some((req) => !enabledModules[req]) ?? false;
+                  const isChecked = enabledModules[mod.key] && !isLockedOff;
+                  return (
+                    <label
+                      key={mod.key}
+                      className={`p-2.5 rounded-xl bg-white border border-[#E2E8F0] flex items-start gap-2.5 ${
+                        isLockedOff
+                          ? "opacity-50 cursor-not-allowed"
+                          : "cursor-pointer hover:border-[#2A5CAA]/40"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        disabled={isLockedOff}
+                        onChange={() =>
+                          !isLockedOff && handleToggleIndividualModule(mod.key)
+                        }
+                        className="w-4 h-4 rounded text-[#2A5CAA] mt-0.5 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold text-[#1C1C1E] block">
+                          {mod.label}
+                        </span>
+                        <span className="text-[11px] text-[#6B7280] block leading-snug">
+                          {isLockedOff
+                            ? "Requires Appointment Scheduling"
+                            : mod.description}
+                        </span>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 2: Clinic Profile */}
         <div className="glass-panel p-6 rounded-2xl border border-[#E4E4E7] space-y-4">
           <div className="flex items-center gap-2 pb-2 border-b border-[#E4E4E7]">
             <Building2 className="w-4 h-4 text-[#2A5CAA]" />
             <h2 className="text-sm font-bold uppercase tracking-wider text-[#1C1C1E]">
-              2. Chamber Details
+              3. Chamber Details
             </h2>
           </div>
 
@@ -506,7 +686,7 @@ export default function NewTenantPage() {
             <div className="flex items-center gap-2">
               <UserCheck className="w-4 h-4 text-[#2A5CAA]" />
               <h2 className="text-sm font-bold uppercase tracking-wider text-[#1C1C1E]">
-                3. Clinic Administrator (Primary Account)
+                4. Clinic Administrator (Primary Account)
               </h2>
             </div>
             <span className="text-[10px] font-semibold text-[#007AFF] bg-[#007AFF]/10 px-2 py-0.5 rounded-full">
@@ -639,12 +819,12 @@ export default function NewTenantPage() {
           </div>
         </div>
 
-        {/* Section 3: Subscription Plan */}
+        {/* Section 4: Subscription Plan */}
         <div className="glass-panel p-6 rounded-2xl border border-[#E4E4E7] space-y-4">
           <div className="flex items-center gap-2 pb-2 border-b border-[#E4E4E7]">
             <CreditCard className="w-4 h-4 text-[#2A5CAA]" />
             <h2 className="text-sm font-bold uppercase tracking-wider text-[#1C1C1E]">
-              4. Subscription Plan
+              5. Subscription Plan
             </h2>
           </div>
 
@@ -656,7 +836,11 @@ export default function NewTenantPage() {
               <input
                 type="text"
                 name="planName"
-                defaultValue="Standard"
+                value={planName}
+                onChange={(e) => {
+                  setHasEditedPlanFields(true);
+                  setPlanName(e.target.value);
+                }}
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none"
               />
             </div>
@@ -667,7 +851,11 @@ export default function NewTenantPage() {
               <input
                 type="number"
                 name="priceBdt"
-                defaultValue={2000}
+                value={priceBdt}
+                onChange={(e) => {
+                  setHasEditedPlanFields(true);
+                  setPriceBdt(Number(e.target.value) || 0);
+                }}
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none"
               />
             </div>

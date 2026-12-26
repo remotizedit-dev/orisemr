@@ -5,6 +5,14 @@ import * as schema from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { getSpecialtyDefinition, isValidSpecialtyKey, type SpecialtyKey } from "@/lib/specialties";
 import { getSpecialtyPresetBundle } from "@/lib/specialty-presets";
+import {
+  MODULE_KEYS,
+  getModulePackagePreset,
+  isValidModulePackageKey,
+  normalizeModulesMap,
+  type ModuleKey,
+  type ModulePackageKey,
+} from "@/lib/modules";
 
 export interface CreateClinicInput {
   name: string;
@@ -13,6 +21,8 @@ export interface CreateClinicInput {
   specialty?: SpecialtyKey | string;
   enableToothChart?: boolean;
   enableChairManagement?: boolean;
+  modulePackage?: ModulePackageKey | string;
+  enabledModules?: Partial<Record<ModuleKey, boolean>>;
   phone?: string;
   email?: string;
   address?: string;
@@ -56,6 +66,16 @@ export async function createClinicWithMasterCatalog(input: CreateClinicInput) {
     input.enableChairManagement !== undefined
       ? input.enableChairManagement
       : specialtyDef.defaultEnableChairManagement;
+
+  const packageModules =
+    input.modulePackage && isValidModulePackageKey(input.modulePackage)
+      ? getModulePackagePreset(input.modulePackage).modules
+      : undefined;
+
+  const resolvedModules = normalizeModulesMap({
+    ...(packageModules || {}),
+    ...(input.enabledModules || {}),
+  });
 
   // 1. Atomically provision tenant, specialty catalogs, and subscription in high-speed batches
   const result = await db.transaction(async (tx) => {
@@ -404,20 +424,13 @@ export async function createClinicWithMasterCatalog(input: CreateClinicInput) {
       }
     }
 
-    // 10. Seed tenant features in a single bulk insert
-    const featureKeys = [
-      "public_booking",
-      "email_notifications",
-      "billing",
-      "reports",
-      "camera_scan",
-    ];
+    // 10. Seed tenant features in a single bulk insert according to selected module package / toggles
     await tx.insert(schema.tenantFeatures).values(
-      featureKeys.map((featureKey) => ({
+      MODULE_KEYS.map((featureKey) => ({
         tenantId,
         featureKey,
-        platformEnabled: true,
-        tenantEnabled: true,
+        platformEnabled: resolvedModules[featureKey],
+        tenantEnabled: resolvedModules[featureKey],
       }))
     );
 

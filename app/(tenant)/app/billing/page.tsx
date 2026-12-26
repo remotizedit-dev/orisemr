@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -12,7 +13,10 @@ export const metadata = {
 };
 
 export default async function BillingPage() {
-  const { tenant, user } = await requireClinicStaff();
+  const { tenant, user, enabledModules } = await requireClinicStaff();
+  if (!enabledModules.billing) {
+    redirect("/app");
+  }
 
   // 1. Fetch all invoices with patient details and attending doctor attribution
   const invoices = await db

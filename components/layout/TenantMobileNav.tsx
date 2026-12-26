@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import SignOutButton from "@/components/auth/SignOutButton";
 import { SupportModal } from "@/components/support/SupportModal";
+import type { ModuleKey, TenantModulesMap } from "@/lib/modules";
 
 interface TenantMobileNavProps {
   userRole: string;
@@ -30,6 +31,7 @@ interface TenantMobileNavProps {
   brandColor?: string;
   tenantSlug: string;
   tenantLogoUrl?: string | null;
+  enabledModules?: TenantModulesMap;
 }
 
 export function TenantMobileNav({
@@ -42,6 +44,7 @@ export function TenantMobileNav({
   brandColor = "#2A5CAA",
   tenantSlug,
   tenantLogoUrl,
+  enabledModules,
 }: TenantMobileNavProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
@@ -64,7 +67,15 @@ export function TenantMobileNav({
     };
   }, [isOpen]);
 
-  const navItems = [
+  const navItems: Array<{
+    href: string;
+    label: string;
+    icon: typeof LayoutDashboard;
+    exact?: boolean;
+    isLiveQueue?: boolean;
+    adminOnly?: boolean;
+    moduleKey?: ModuleKey;
+  }> = [
     {
       href: "/app",
       label: "Dashboard",
@@ -76,11 +87,13 @@ export function TenantMobileNav({
       label: "Live Queue",
       icon: Layers,
       isLiveQueue: true,
+      moduleKey: "queue",
     },
     {
       href: "/app/appointments",
       label: "Appointments",
       icon: Calendar,
+      moduleKey: "appointments",
     },
     {
       href: "/app/patients",
@@ -96,6 +109,7 @@ export function TenantMobileNav({
       href: "/app/billing",
       label: "Billing & Invoices",
       icon: CreditCard,
+      moduleKey: "billing",
     },
     {
       href: "/app/settings",
@@ -173,6 +187,13 @@ export function TenantMobileNav({
               <nav className="p-3.5 space-y-1">
                 {navItems.map((item) => {
                   if (item.adminOnly && userRole !== "TENANT_ADMIN") return null;
+                  if (
+                    item.moduleKey &&
+                    enabledModules &&
+                    !enabledModules[item.moduleKey]
+                  ) {
+                    return null;
+                  }
 
                   const isActive = item.exact
                     ? pathname === item.href
@@ -213,19 +234,23 @@ export function TenantMobileNav({
                   );
                 })}
 
-                {/* Public Booking Link */}
+                {/* Public Booking Link & Contact Support */}
                 <div className="pt-2 border-t border-[#E4E4E7] mt-3">
-                  <Link
-                    href={`/book/${tenantSlug}`}
-                    prefetch={false}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() => setIsOpen(false)}
-                    className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold text-[#2A5CAA] bg-[#E8EEF7] hover:bg-[#2A5CAA] hover:text-white transition"
-                  >
-                    <span>Public Booking Page</span>
-                    <ExternalLink className="w-4 h-4" />
-                  </Link>
+                  {(!enabledModules ||
+                    (enabledModules.public_booking &&
+                      enabledModules.appointments)) && (
+                    <Link
+                      href={`/book/${tenantSlug}`}
+                      prefetch={false}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => setIsOpen(false)}
+                      className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold text-[#2A5CAA] bg-[#E8EEF7] hover:bg-[#2A5CAA] hover:text-white transition"
+                    >
+                      <span>Public Booking Page</span>
+                      <ExternalLink className="w-4 h-4" />
+                    </Link>
+                  )}
 
                   {/* Contact Support Button */}
                   <button

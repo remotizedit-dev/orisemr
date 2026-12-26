@@ -21,6 +21,14 @@ export default async function PatientsListPage() {
     user.role !== "RECEPTIONIST"
   );
 
+  const canPrescribe = Boolean(
+    (user.isDoctor ||
+      user.role === "DOCTOR" ||
+      user.role === "TENANT_ADMIN" ||
+      user.role === "SUPER_ADMIN") &&
+      user.role !== "RECEPTIONIST"
+  );
+
   // Doctors list in this clinic for doctor assignment filter
   const doctors = await db
     .select({
@@ -159,7 +167,7 @@ export default async function PatientsListPage() {
               ? visibilityMode === "ISOLATED"
                 ? `Chamber Privacy Active: Displaying patients assigned to ${formatDoctorName(user.name)}.`
                 : `Displaying patients assigned to you (${formatDoctorName(user.name)}). Toggle tabs to view all clinic records.`
-              : "Search registered chamber records, card numbers, and assigned dentists."}
+              : "Search registered chamber records, card numbers, and assigned doctors."}
           </p>
         </div>
 
@@ -176,6 +184,7 @@ export default async function PatientsListPage() {
       <PatientsListClient
         initialPatients={formattedPatients}
         isPureDoctor={isPureDoctor}
+        canPrescribe={canPrescribe}
         currentDoctorName={user.name}
         doctors={doctors}
         visibilityMode={visibilityMode}

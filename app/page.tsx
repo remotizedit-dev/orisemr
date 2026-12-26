@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { getSystemSetting } from "@/lib/settings";
 import LandingPageClient from "@/components/landing/LandingPageClient";
+import MetaPixel from "@/components/landing/MetaPixel";
 
 export default async function HomePage() {
   const session = await getSession();
@@ -19,6 +20,11 @@ export default async function HomePage() {
     "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
   );
 
-  return <LandingPageClient initialVideoUrl={landingVideoUrl} />;
+  return (
+    <>
+      <MetaPixel />
+      <LandingPageClient initialVideoUrl={landingVideoUrl} />
+    </>
+  );
 }
 

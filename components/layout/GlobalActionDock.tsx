@@ -1,15 +1,26 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { usePathname } from "next/navigation";
-import { UserPlus, Calendar } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { UserPlus, Calendar, FileText } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { QuickRegisterPatientModal } from "@/components/patients/QuickRegisterPatientModal";
 import { QuickAppointmentModal } from "@/components/appointments/QuickAppointmentModal";
 import { toast } from "sonner";
+import type { TenantModulesMap } from "@/lib/modules";
 
-export function GlobalActionDock() {
+interface GlobalActionDockProps {
+  enabledModules?: TenantModulesMap;
+  canPrescribe?: boolean;
+}
+
+export function GlobalActionDock({
+  enabledModules,
+  canPrescribe = true,
+}: GlobalActionDockProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const showAppointments = !enabledModules || enabledModules.appointments;
   const [isHovered, setIsHovered] = useState(false);
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [isAppointmentOpen, setIsAppointmentOpen] = useState(false);
@@ -33,15 +44,27 @@ export function GlobalActionDock() {
       if (e.altKey && (e.key === "p" || e.key === "P")) {
         e.preventDefault();
         setIsRegisterOpen(true);
-      } else if (e.altKey && (e.key === "a" || e.key === "A")) {
+      } else if (
+        showAppointments &&
+        e.altKey &&
+        (e.key === "a" || e.key === "A")
+      ) {
         e.preventDefault();
         setIsAppointmentOpen(true);
+      } else if (
+        !showAppointments &&
+        canPrescribe &&
+        e.altKey &&
+        (e.key === "r" || e.key === "R")
+      ) {
+        e.preventDefault();
+        router.push("/app/prescriptions/new");
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [showAppointments, canPrescribe, router]);
 
   const handlePatientRegistered = (newPatient: {
     id: string;
@@ -53,14 +76,34 @@ export function GlobalActionDock() {
     setActivePatient(newPatient);
     setIsRegisterOpen(false);
 
-    toast.success(`Patient ${newPatient.name} registered!`, {
-      action: {
-        label: "Book Appointment Now",
-        onClick: () => {
-          setIsAppointmentOpen(true);
+    if (showAppointments) {
+      toast.success(`Patient ${newPatient.name} registered!`, {
+        action: {
+          label: "Book Appointment Now",
+          onClick: () => {
+            setIsAppointmentOpen(true);
+          },
         },
-      },
-    });
+      });
+    } else if (canPrescribe) {
+      toast.success(`Patient ${newPatient.name} registered!`, {
+        action: {
+          label: "Write Digital Rx Now",
+          onClick: () => {
+            router.push(`/app/prescriptions/new?patientId=${newPatient.id}`);
+          },
+        },
+      });
+    } else {
+      toast.success(`Patient ${newPatient.name} registered!`, {
+        action: {
+          label: "Open Patient Profile",
+          onClick: () => {
+            router.push(`/app/patients/${newPatient.id}`);
+          },
+        },
+      });
+    }
   };
 
   // Issue 10: Do not display floating shortcut dock on dedicated full-page creation workflows
@@ -125,40 +168,73 @@ export function GlobalActionDock() {
             </AnimatePresence>
           </motion.button>
 
-          {/* Subtle Divider */}
-          <div className="w-[1px] h-4 bg-[#E4E4E7] dark:bg-white/20 mx-0.5" />
-
-          {/* 2. New Appointment Button */}
-          <motion.button
-            layout
-            type="button"
-            onClick={() => {
-              setActivePatient(null);
-              setIsAppointmentOpen(true);
-            }}
-            className={`py-2 rounded-full text-xs font-black text-white bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95 group ${
-              isHovered ? "px-3.5 sm:px-4" : "px-3"
-            }`}
-            title="Book an appointment instantly (Shortcut: Alt+A)"
-          >
-            <Calendar className="w-4 h-4 transition-transform group-hover:scale-110 shrink-0" />
-            <AnimatePresence>
-              {isHovered && (
-                <motion.span
-                  initial={{ opacity: 0, width: 0 }}
-                  animate={{ opacity: 1, width: "auto" }}
-                  exit={{ opacity: 0, width: 0 }}
-                  transition={{ duration: 0.18, ease: "easeInOut" }}
-                  className="whitespace-nowrap overflow-hidden flex items-center gap-1.5"
-                >
-                  <span>New Appointment</span>
-                  <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[9px] font-mono font-bold bg-white/20 rounded text-white/90">
-                    Alt+A
-                  </kbd>
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </motion.button>
+          {/* 2. Secondary Quick Action: New Appointment (if enabled) OR Write Digital Rx */}
+          {showAppointments ? (
+            <>
+              <div className="w-[1px] h-4 bg-[#E4E4E7] dark:bg-white/20 mx-0.5" />
+              <motion.button
+                layout
+                type="button"
+                onClick={() => {
+                  setActivePatient(null);
+                  setIsAppointmentOpen(true);
+                }}
+                className={`py-2 rounded-full text-xs font-black text-white bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95 group ${
+                  isHovered ? "px-3.5 sm:px-4" : "px-3"
+                }`}
+                title="Book an appointment instantly (Shortcut: Alt+A)"
+              >
+                <Calendar className="w-4 h-4 transition-transform group-hover:scale-110 shrink-0" />
+                <AnimatePresence>
+                  {isHovered && (
+                    <motion.span
+                      initial={{ opacity: 0, width: 0 }}
+                      animate={{ opacity: 1, width: "auto" }}
+                      exit={{ opacity: 0, width: 0 }}
+                      transition={{ duration: 0.18, ease: "easeInOut" }}
+                      className="whitespace-nowrap overflow-hidden flex items-center gap-1.5"
+                    >
+                      <span>New Appointment</span>
+                      <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[9px] font-mono font-bold bg-white/20 rounded text-white/90">
+                        Alt+A
+                      </kbd>
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.button>
+            </>
+          ) : canPrescribe ? (
+            <>
+              <div className="w-[1px] h-4 bg-[#E4E4E7] dark:bg-white/20 mx-0.5" />
+              <motion.button
+                layout
+                type="button"
+                onClick={() => router.push("/app/prescriptions/new")}
+                className={`py-2 rounded-full text-xs font-black text-white bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95 group ${
+                  isHovered ? "px-3.5 sm:px-4" : "px-3"
+                }`}
+                title="Write a new Digital Prescription (Shortcut: Alt+R)"
+              >
+                <FileText className="w-4 h-4 transition-transform group-hover:scale-110 shrink-0" />
+                <AnimatePresence>
+                  {isHovered && (
+                    <motion.span
+                      initial={{ opacity: 0, width: 0 }}
+                      animate={{ opacity: 1, width: "auto" }}
+                      exit={{ opacity: 0, width: 0 }}
+                      transition={{ duration: 0.18, ease: "easeInOut" }}
+                      className="whitespace-nowrap overflow-hidden flex items-center gap-1.5"
+                    >
+                      <span>Write Digital Rx</span>
+                      <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[9px] font-mono font-bold bg-white/20 rounded text-white/90">
+                        Alt+R
+                      </kbd>
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.button>
+            </>
+          ) : null}
         </motion.div>
       </motion.div>
     )}
@@ -171,14 +247,16 @@ export function GlobalActionDock() {
       />
 
       {/* Quick Appointment Booking Modal */}
-      <QuickAppointmentModal
-        isOpen={isAppointmentOpen}
-        onClose={() => {
-          setIsAppointmentOpen(false);
-          setActivePatient(null);
-        }}
-        preselectedPatient={activePatient}
-      />
+      {showAppointments && (
+        <QuickAppointmentModal
+          isOpen={isAppointmentOpen}
+          onClose={() => {
+            setIsAppointmentOpen(false);
+            setActivePatient(null);
+          }}
+          preselectedPatient={activePatient}
+        />
+      )}
     </>
   );
 }

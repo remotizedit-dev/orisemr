@@ -8,7 +8,7 @@ export default async function SettingsLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { tenant, user } = await requireClinicStaff();
+  const { tenant, user, enabledModules } = await requireClinicStaff();
 
   // Non-admins (doctors, receptionists) are strictly redirected away from settings
   if (user.role !== "TENANT_ADMIN" && user.role !== "SUPER_ADMIN") {
@@ -43,7 +43,7 @@ export default async function SettingsLayout({
       <div className="flex flex-col lg:flex-row items-start gap-6 w-full">
         {/* Left Side Navigation Sidebar */}
         <aside className="w-full lg:w-64 xl:w-72 shrink-0 lg:sticky lg:top-20 z-10">
-          <SettingsSidebarNav />
+          <SettingsSidebarNav enabledModules={enabledModules} />
         </aside>
 
         {/* Right Side Content Canvas (Full Width, No Gaps) */}

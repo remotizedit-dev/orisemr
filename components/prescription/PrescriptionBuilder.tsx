@@ -16,7 +16,18 @@ import { getDhakaTodayStr, addDhakaDays, addDhakaMonths, formatDhakaDate } from 
 import {
   savePrescriptionAction,
   getPatientClinicalHistoryAction,
+  quickCreateMedicineOnRxAction,
 } from "@/app/(tenant)/app/prescriptions/actions";
+import {
+  COMMON_MEDICINE_STRENGTHS,
+  MEDICINE_FORM_OPTIONS,
+  extractStrengthFromSnapshot,
+  formatMedicineLineSnapshot,
+  normalizeMedicineStrength,
+  parseMedicineSearchWithStrength,
+  type MedicineFormOption,
+} from "@/lib/prescription-format";
+import type { TenantModulesMap } from "@/lib/modules";
 import { deletePatientAttachmentAction } from "@/app/(tenant)/app/patients/actions";
 import {
   AlertCircle,
@@ -32,6 +43,7 @@ import {
   FileText,
   Loader2,
   Phone,
+  Pill,
   Plus,
   Printer,
   RotateCcw,
@@ -161,6 +173,7 @@ interface PrescriptionBuilderProps {
     doctorSpecialty?: string | null;
     doctorRegNo?: string | null;
   };
+  enabledModules?: TenantModulesMap;
 }
 
 export function PrescriptionBuilder({
@@ -187,6 +200,7 @@ export function PrescriptionBuilder({
     doctorSpecialty: "Consultant Physician",
     doctorRegNo: "BMDC-0025",
   },
+  enabledModules,
 }: PrescriptionBuilderProps) {
   const router = useRouter();
   const specialtyDef = getSpecialtyDefinition(clinic.specialty);
@@ -194,6 +208,10 @@ export function PrescriptionBuilder({
     clinic.enableToothChart !== undefined
       ? clinic.enableToothChart
       : specialtyDef.defaultEnableToothChart;
+
+  const showBilling = !enabledModules || enabledModules.billing;
+  const showQueue = !enabledModules || enabledModules.queue;
+  const showReports = !enabledModules || enabledModules.reports;
 
   // Clinical reports & attachments
   const [reports, setReports] = useState<PatientAttachmentItem[]>(initialReports);
@@ -280,10 +298,21 @@ export function PrescriptionBuilder({
     toast.success(`Restored previous prescription (${previousPrescription.rxCode}) for rewriting.`);
   }
 
-  // Medicine search
+  // Medicine catalog & search (supports inline quick-add with strength / mg)
+  const [medicinesList, setMedicinesList] = useState(catalogMedicines);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<typeof catalogMedicines>([]);
+  const [typedSearchStrength, setTypedSearchStrength] = useState<string | null>(null);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [activeStrengthItemId, setActiveStrengthItemId] = useState<string | null>(null);
+
+  // Quick-add custom medicine + strength (mg) right from Rx canvas
+  const [isQuickAddMedOpen, setIsQuickAddMedOpen] = useState(false);
+  const [quickMedBrand, setQuickMedBrand] = useState("");
+  const [quickMedGeneric, setQuickMedGeneric] = useState("");
+  const [quickMedStrength, setQuickMedStrength] = useState("");
+  const [quickMedForm, setQuickMedForm] = useState<MedicineFormOption>("tablet");
+  const [isCreatingQuickMed, setIsCreatingQuickMed] = useState(false);
 
   // Modals state
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -299,31 +328,65 @@ export function PrescriptionBuilder({
   const [blockingItem, setBlockingItem] = useState<{
     medicine: (typeof catalogMedicines)[0];
     allergy: AllergyCheckResult;
+    strengthOverride?: string | null;
   } | null>(null);
 
   const handleSearchMedicine = (query: string) => {
     setSearchQuery(query);
     if (!query.trim()) {
       setSearchResults([]);
+      setTypedSearchStrength(null);
       return;
     }
-    const q = query.toLowerCase();
-    const matches = catalogMedicines
-      .filter(
-        (m) =>
-          (m.brandName && m.brandName.toLowerCase().includes(q)) ||
-          m.genericName.toLowerCase().includes(q)
-      )
+    const { nameQuery, parsedStrength } = parseMedicineSearchWithStrength(query);
+    setTypedSearchStrength(parsedStrength);
+
+    const qFull = query.trim().toLowerCase();
+    const qName = nameQuery.toLowerCase();
+
+    const matches = medicinesList
+      .filter((m) => {
+        const brand = (m.brandName || "").toLowerCase();
+        const generic = m.genericName.toLowerCase();
+        const combined = `${brand} ${generic} ${(m.strength || "").toLowerCase()} ${m.form.toLowerCase()}`;
+        return (
+          brand.includes(qFull) ||
+          generic.includes(qFull) ||
+          combined.includes(qFull) ||
+          (qName.length >= 2 && (brand.includes(qName) || generic.includes(qName)))
+        );
+      })
       .slice(0, 8);
     setSearchResults(matches);
   };
 
-  const addMedicine = (medicine: (typeof catalogMedicines)[0], overrideConfirmed = false) => {
+  const openQuickAddMedicinePanel = (prefillFromSearch = true) => {
+    if (prefillFromSearch && searchQuery.trim()) {
+      const { nameQuery, parsedStrength } =
+        parseMedicineSearchWithStrength(searchQuery);
+      setQuickMedBrand(nameQuery);
+      if (parsedStrength) {
+        setQuickMedStrength(parsedStrength);
+      }
+    }
+    setIsSearchFocused(false);
+    setIsQuickAddMedOpen(true);
+  };
+
+  const addMedicine = (
+    medicine: (typeof catalogMedicines)[0],
+    overrideConfirmed = false,
+    strengthOverride?: string | null
+  ) => {
     // Check allergy
     if (!overrideConfirmed && medicine.drugClass) {
       const allergyCheck = checkMedicineAllergy(medicine, patient.allergyFlags);
       if (allergyCheck.level === "block") {
-        setBlockingItem({ medicine, allergy: allergyCheck });
+        setBlockingItem({
+          medicine,
+          allergy: allergyCheck,
+          strengthOverride,
+        });
         return;
       }
     }
@@ -331,13 +394,18 @@ export function PrescriptionBuilder({
     const defaultDosage = dosagePatterns[0]?.labelBn || "১+০+১";
     const defaultMeal = mealTimings[0]?.labelBn || "খাবার পরে";
     const defaultDuration = durationOptions[0]?.labelBn || "৫ দিন";
+    const resolvedStrength =
+      strengthOverride !== undefined && strengthOverride !== null
+        ? normalizeMedicineStrength(strengthOverride)
+        : medicine.strength || "";
 
+    const newItemId = Math.random().toString(36).substring(7);
     const newItem: SelectedMedicineItem = {
-      id: Math.random().toString(36).substring(7),
+      id: newItemId,
       medicineId: medicine.id,
       brandName: medicine.brandName,
       genericName: medicine.genericName,
-      strength: medicine.strength,
+      strength: resolvedStrength || null,
       form: medicine.form,
       drugClass: medicine.drugClass,
       dosageTextBn: defaultDosage,
@@ -348,9 +416,53 @@ export function PrescriptionBuilder({
     };
 
     setSelectedItems((prev) => [...prev, newItem]);
+    if (!resolvedStrength) {
+      setActiveStrengthItemId(newItemId);
+    }
     setSearchQuery("");
     setSearchResults([]);
+    setTypedSearchStrength(null);
     setIsSearchFocused(false);
+  };
+
+  const handleQuickCreateAndAddMedicine = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = quickMedBrand.trim();
+    const cleanGen = quickMedGeneric.trim();
+    if (!cleanName && !cleanGen) {
+      toast.error("Please enter the medicine name.");
+      return;
+    }
+
+    setIsCreatingQuickMed(true);
+    try {
+      const normalizedMg = normalizeMedicineStrength(quickMedStrength);
+      const created = await quickCreateMedicineOnRxAction({
+        brandName: cleanName || undefined,
+        genericName: cleanGen || cleanName,
+        strength: normalizedMg || undefined,
+        form: quickMedForm,
+      });
+
+      setMedicinesList((prev) => [created, ...prev]);
+      addMedicine(created, false, normalizedMg || created.strength);
+
+      setQuickMedBrand("");
+      setQuickMedGeneric("");
+      setQuickMedStrength("");
+      setQuickMedForm("tablet");
+      setIsQuickAddMedOpen(false);
+
+      toast.success(
+        `Added ${created.brandName || created.genericName}${
+          created.strength ? ` (${created.strength})` : ""
+        } to Rx & chamber catalog!`
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to add new medicine.");
+    } finally {
+      setIsCreatingQuickMed(false);
+    }
   };
 
   const updateItem = (id: string, updates: Partial<SelectedMedicineItem>) => {
@@ -417,16 +529,31 @@ export function PrescriptionBuilder({
       toast.info("No medicines recorded in this previous prescription");
       return;
     }
-    const newItems: SelectedMedicineItem[] = rx.items.map((it: any) => ({
-      id: Math.random().toString(36).substring(7),
-      medicineId: it.medicineId || "",
-      brandName: it.medicineLineSnapshot || "Medicine",
-      genericName: "",
-      dosageTextBn: it.dosageTextBn || "১+০+১",
-      mealTimingTextBn: it.mealTimingTextBn || "খাবার পরে",
-      durationTextBn: it.durationTextBn || "৫ দিন",
-      customInstruction: it.customInstruction || "",
-    }));
+    const newItems: SelectedMedicineItem[] = rx.items
+      .filter((it: any) => Boolean(it.medicineId))
+      .map((it: any) => ({
+        id: Math.random().toString(36).substring(7),
+        medicineId: it.medicineId,
+        brandName: it.brandName || null,
+        genericName: it.genericName || it.medicineLineSnapshot || "Medicine",
+        strength: extractStrengthFromSnapshot(it.medicineLineSnapshot, {
+          form: it.form,
+          brandName: it.brandName,
+          genericName: it.genericName || "",
+          fallbackStrength: it.strength,
+        }),
+        form: it.form || "tablet",
+        drugClass: it.drugClass || null,
+        dosageTextBn: it.dosageTextBn || "১+০+১",
+        mealTimingTextBn: it.mealTimingTextBn || "খাবার পরে",
+        durationTextBn: it.durationTextBn || "৫ দিন",
+        customInstruction: it.customInstruction || "",
+      }));
+
+    if (newItems.length === 0) {
+      toast.info("Medicines from this legacy prescription are no longer in the catalog.");
+      return;
+    }
 
     setSelectedItems((prev) => [...prev, ...newItems]);
     toast.success(`Copied ${newItems.length} medicines from ${rx.rxCode}`);
@@ -442,9 +569,7 @@ export function PrescriptionBuilder({
     try {
       const formattedItems = selectedItems.map((item, idx) => ({
         medicineId: item.medicineId,
-        medicineLineSnapshot: `${item.form ? item.form.toUpperCase() + ". " : ""}${
-          item.brandName || item.genericName
-        } ${item.strength || ""}`.trim(),
+        medicineLineSnapshot: formatMedicineLineSnapshot(item),
         dosagePatternId: item.dosagePatternId || null,
         dosageTextBn: item.dosageTextBn || null,
         mealTimingId: item.mealTimingId || null,
@@ -535,7 +660,7 @@ export function PrescriptionBuilder({
               <span>Go Back</span>
             </Link>
 
-            {appointmentId && (
+            {appointmentId && showQueue && (
               <Link
                 href="/app/queue"
                 className="px-3 py-1.5 rounded-xl bg-[#2A5CAA] hover:bg-[#1E4282] text-xs font-bold flex items-center gap-1.5 transition text-white shadow-xs"
@@ -557,20 +682,22 @@ export function PrescriptionBuilder({
 
           {/* Right Actions */}
           <div className="flex items-center gap-2">
-            {/* Upload / Reports button */}
-            <button
-              type="button"
-              onClick={() => setIsUploadModalOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1.5 transition text-white cursor-pointer"
-            >
-              <Camera className="w-3.5 h-3.5 text-blue-300" />
-              <span>Upload Scans / Reports</span>
-              {reports.length > 0 && (
-                <span className="px-1.5 py-0.2 bg-[#2A5CAA] text-white rounded-full text-[10px] font-bold">
-                  {reports.length}
-                </span>
-              )}
-            </button>
+            {/* Upload / Reports button (when reports module enabled) */}
+            {showReports && (
+              <button
+                type="button"
+                onClick={() => setIsUploadModalOpen(true)}
+                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1.5 transition text-white cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5 text-blue-300" />
+                <span>Upload Scans / Reports</span>
+                {reports.length > 0 && (
+                  <span className="px-1.5 py-0.2 bg-[#2A5CAA] text-white rounded-full text-[10px] font-bold">
+                    {reports.length}
+                  </span>
+                )}
+              </button>
+            )}
 
             {/* Treatment History & Past Prescriptions Toggle */}
             <button
@@ -587,7 +714,7 @@ export function PrescriptionBuilder({
             </button>
 
             {/* View Reports Drawer Toggle if reports exist */}
-            {reports.length > 0 && (
+            {showReports && reports.length > 0 && (
               <button
                 type="button"
                 onClick={() => setIsReportsDrawerOpen(!isReportsDrawerOpen)}
@@ -1135,27 +1262,43 @@ export function PrescriptionBuilder({
 
             {/* RIGHT COLUMN: ℞ Medications & Advice (8 Cols) */}
             <div className="md:col-span-8 pl-1 space-y-6">
-              {/* Stylized ℞ Mark */}
-              <div className="flex items-center justify-between">
+              {/* Stylized ℞ Mark & Quick Add Medicine + mg Button */}
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-3xl font-serif font-black text-black select-none tracking-tight">
                   ℞
                 </span>
-                <span className="text-xs text-gray-500 font-medium">
-                  {selectedItems.length} {selectedItems.length === 1 ? "medicine" : "medicines"} added
-                </span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isQuickAddMedOpen) {
+                        setIsQuickAddMedOpen(false);
+                      } else {
+                        openQuickAddMedicinePanel(true);
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-[#EBF2FC] hover:bg-[#2A5CAA] text-[#2A5CAA] hover:text-white border border-[#2A5CAA]/25 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>New Medicine + mg</span>
+                  </button>
+                  <span className="text-xs text-gray-500 font-medium">
+                    {selectedItems.length} {selectedItems.length === 1 ? "medicine" : "medicines"} added
+                  </span>
+                </div>
               </div>
 
-              {/* Fast Medicine Search Input */}
-              <div className="relative">
+              {/* Fast Medicine Search Input (supports typing strength e.g. "Napa 500" or "Sergel 40mg") */}
+              <div className="relative space-y-2">
                 <div className="relative">
                   <Search className="w-4 h-4 absolute left-3.5 top-3 text-gray-400" />
                   <input
                     type="text"
-                    placeholder="Search medicine by brand or generic name (e.g. Napa, Amodis, Amoxicillin)..."
+                    placeholder="Search medicine + optional mg (e.g. Napa 500, Sergel 40mg, Amoxicillin)..."
                     value={searchQuery}
                     onFocus={() => setIsSearchFocused(true)}
                     onChange={(e) => handleSearchMedicine(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-medium outline-none focus:bg-white focus:border-black focus:ring-1 focus:ring-black transition"
+                    className="w-full pl-10 pr-8 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-medium outline-none focus:bg-white focus:border-black focus:ring-1 focus:ring-black transition"
                   />
                   {searchQuery && (
                     <button
@@ -1163,6 +1306,7 @@ export function PrescriptionBuilder({
                       onClick={() => {
                         setSearchQuery("");
                         setSearchResults([]);
+                        setTypedSearchStrength(null);
                       }}
                       className="absolute right-3 top-2.5 text-gray-400 hover:text-black cursor-pointer"
                     >
@@ -1171,30 +1315,39 @@ export function PrescriptionBuilder({
                   )}
                 </div>
 
-                {/* Instant Search Results Dropdown */}
-                {isSearchFocused && searchResults.length > 0 && (
-                  <div className="absolute left-0 right-0 top-full mt-1.5 z-40 bg-white border border-gray-300 rounded-xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-gray-100">
+                {/* Instant Search Results Dropdown + Quick-Create Trigger */}
+                {isSearchFocused && searchQuery.trim().length > 0 && (
+                  <div className="absolute left-0 right-0 top-full mt-1 z-40 bg-white border border-gray-300 rounded-xl shadow-2xl max-h-80 overflow-y-auto divide-y divide-gray-100">
                     {searchResults.map((med) => {
                       const allergy = checkMedicineAllergy(med, patient.allergyFlags);
+                      const displayStrength = typedSearchStrength || med.strength;
                       return (
                         <div
                           key={med.id}
-                          onClick={() => addMedicine(med)}
+                          onClick={() =>
+                            addMedicine(med, false, typedSearchStrength)
+                          }
                           className={`p-3 flex items-center justify-between hover:bg-blue-50 transition cursor-pointer ${
                             allergy.level === "block" ? "bg-red-50/60" : ""
                           }`}
                         >
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-bold text-xs text-gray-950">
                                 {med.brandName || med.genericName}
                               </span>
                               <span className="px-1.5 py-0.2 rounded bg-gray-200 text-[10px] font-bold uppercase text-gray-700">
                                 {med.form}
                               </span>
-                              {med.strength && (
-                                <span className="text-[11px] text-gray-500 font-mono">
-                                  {med.strength}
+                              {displayStrength && (
+                                <span
+                                  className={`text-[11px] font-mono font-bold px-1.5 py-0.2 rounded ${
+                                    typedSearchStrength
+                                      ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                                      : "text-gray-600 bg-gray-100"
+                                  }`}
+                                >
+                                  {displayStrength}
                                 </span>
                               )}
                             </div>
@@ -1203,20 +1356,164 @@ export function PrescriptionBuilder({
                             </p>
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 shrink-0">
                             {allergy.level === "block" && (
                               <span className="px-2 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold">
                                 ALLERGY
                               </span>
                             )}
                             <span className="text-xs font-bold text-[#2A5CAA] hover:underline">
-                              + Add
+                              {typedSearchStrength
+                                ? `+ Add (${typedSearchStrength})`
+                                : "+ Add"}
                             </span>
                           </div>
                         </div>
                       );
                     })}
+
+                    {/* Always offer 1-click "Create & Add with custom mg" at bottom of search dropdown */}
+                    <button
+                      type="button"
+                      onClick={() => openQuickAddMedicinePanel(true)}
+                      className="w-full p-3 bg-[#F8FAFC] hover:bg-[#EBF2FC] text-left flex items-center justify-between gap-2 transition cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Pill className="w-4 h-4 text-[#2A5CAA] shrink-0" />
+                        <span className="text-xs font-bold text-[#2A5CAA] truncate">
+                          + Add &ldquo;{parseMedicineSearchWithStrength(searchQuery).nameQuery}&rdquo;
+                          {typedSearchStrength ? ` (${typedSearchStrength})` : ""} as new medicine with custom mg
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-white border border-[#CBD5E1] text-[#334155] shrink-0">
+                        Custom mg
+                      </span>
+                    </button>
                   </div>
+                )}
+
+                {/* Inline Quick-Add Medicine + Strength (mg) Panel */}
+                {isQuickAddMedOpen && (
+                  <form
+                    onSubmit={handleQuickCreateAndAddMedicine}
+                    className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#2A5CAA]/35 shadow-sm space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#1C1C1E]">
+                        <Pill className="w-3.5 h-3.5 text-[#2A5CAA]" />
+                        <span>Add New Medicine with Strength (mg)</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsQuickAddMedOpen(false)}
+                        className="text-gray-400 hover:text-black p-0.5 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                      <div className="sm:col-span-4">
+                        <label className="block text-[10px] font-bold text-gray-600 uppercase mb-0.5">
+                          Medicine / Brand Name *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={quickMedBrand}
+                          onChange={(e) => setQuickMedBrand(e.target.value)}
+                          placeholder="e.g. Sergel, Napa, Monas"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-gray-300 text-xs font-semibold outline-none focus:border-[#2A5CAA]"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-3">
+                        <label className="block text-[10px] font-bold text-[#2A5CAA] uppercase mb-0.5">
+                          Strength (mg / ml)
+                        </label>
+                        <input
+                          type="text"
+                          value={quickMedStrength}
+                          onChange={(e) => setQuickMedStrength(e.target.value)}
+                          onBlur={(e) =>
+                            setQuickMedStrength(
+                              normalizeMedicineStrength(e.target.value)
+                            )
+                          }
+                          placeholder="e.g. 500 mg"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#2A5CAA]/40 text-xs font-mono font-bold outline-none focus:border-[#2A5CAA]"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-[10px] font-bold text-gray-600 uppercase mb-0.5">
+                          Form
+                        </label>
+                        <select
+                          value={quickMedForm}
+                          onChange={(e) =>
+                            setQuickMedForm(e.target.value as MedicineFormOption)
+                          }
+                          className="w-full px-2 py-1.5 rounded-lg bg-white border border-gray-300 text-xs font-semibold outline-none focus:border-[#2A5CAA] capitalize"
+                        >
+                          {MEDICINE_FORM_OPTIONS.map((f) => (
+                            <option key={f} value={f}>
+                              {f.charAt(0).toUpperCase() + f.slice(1)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="sm:col-span-3">
+                        <label className="block text-[10px] font-bold text-gray-600 uppercase mb-0.5">
+                          Generic (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          value={quickMedGeneric}
+                          onChange={(e) => setQuickMedGeneric(e.target.value)}
+                          placeholder="e.g. Esomeprazole"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-gray-300 text-xs outline-none focus:border-[#2A5CAA]"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Quick 1-Tap mg Chips */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-[10px] font-bold text-gray-500 mr-1">
+                          Quick mg:
+                        </span>
+                        {COMMON_MEDICINE_STRENGTHS.map((str) => (
+                          <button
+                            key={str}
+                            type="button"
+                            onClick={() => setQuickMedStrength(str)}
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition cursor-pointer border ${
+                              quickMedStrength === str
+                                ? "bg-[#2A5CAA] text-white border-[#2A5CAA]"
+                                : "bg-white text-gray-700 border-gray-200 hover:border-[#2A5CAA]"
+                            }`}
+                          >
+                            {str}
+                          </button>
+                        ))}
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isCreatingQuickMed}
+                        className="px-3.5 py-1.5 rounded-lg bg-[#2A5CAA] hover:bg-[#1E4282] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 shrink-0"
+                      >
+                        {isCreatingQuickMed ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Plus className="w-3.5 h-3.5" />
+                        )}
+                        <span>Save &amp; Add to Rx</span>
+                      </button>
+                    </div>
+                  </form>
                 )}
               </div>
 
@@ -1237,15 +1534,29 @@ export function PrescriptionBuilder({
                       <div className="flex items-start justify-between gap-3">
                         {/* Clinical Line Header (e.g. 1. Tab. Amodis 400 mg (Metronidazole)) */}
                         <div>
-                          <h4 className="text-sm font-extrabold text-gray-950">
-                            {idx + 1}. {item.form ? item.form.charAt(0).toUpperCase() + item.form.slice(1) + ". " : ""}
-                            {item.brandName || item.genericName}{" "}
-                            {item.strength ? `${item.strength} ` : ""}
-                            {item.brandName && (
-                              <span className="font-normal text-gray-600">
-                                ({item.genericName})
+                          <h4 className="text-sm font-extrabold text-gray-950 flex flex-wrap items-baseline gap-1">
+                            <span>
+                              {idx + 1}.{" "}
+                              {item.form
+                                ? item.form.charAt(0).toUpperCase() +
+                                  item.form.slice(1) +
+                                  ". "
+                                : ""}
+                              {item.brandName || item.genericName}
+                            </span>
+                            {item.strength ? (
+                              <span className="font-mono text-xs font-extrabold px-1.5 py-0.2 rounded bg-[#EBF2FC] text-[#2A5CAA]">
+                                {item.strength}
                               </span>
-                            )}
+                            ) : null}
+                            {item.brandName &&
+                              item.genericName &&
+                              item.brandName.toLowerCase() !==
+                                item.genericName.toLowerCase() && (
+                                <span className="font-normal text-gray-600 text-xs">
+                                  ({item.genericName})
+                                </span>
+                              )}
                           </h4>
 
                           {/* Bangla Dosage Preview (১+০+১ — খাবার পরে — ৭ দিন) */}
@@ -1277,8 +1588,31 @@ export function PrescriptionBuilder({
                         </button>
                       </div>
 
-                      {/* Inline Interactive Selectors */}
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-3 mt-2 border-t border-gray-200/60">
+                      {/* Inline Interactive Selectors (Including Strength / mg) */}
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-3 mt-2 border-t border-gray-200/60">
+                        {/* Strength / mg */}
+                        <div>
+                          <label className="block text-[10px] font-bold text-[#2A5CAA] uppercase">
+                            Strength (mg)
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 500 mg"
+                            value={item.strength || ""}
+                            onFocus={() => setActiveStrengthItemId(item.id)}
+                            onChange={(e) =>
+                              updateItem(item.id, { strength: e.target.value })
+                            }
+                            onBlur={(e) =>
+                              updateItem(item.id, {
+                                strength:
+                                  normalizeMedicineStrength(e.target.value) || null,
+                              })
+                            }
+                            className="w-full text-xs font-mono font-bold bg-white border border-[#2A5CAA]/40 rounded-lg p-1.5 focus:border-[#2A5CAA] outline-none text-gray-950"
+                          />
+                        </div>
+
                         {/* Dosage Pattern */}
                         <div>
                           <label className="block text-[10px] font-bold text-gray-500 uppercase">
@@ -1334,7 +1668,7 @@ export function PrescriptionBuilder({
                         </div>
 
                         {/* Custom Instruction */}
-                        <div>
+                        <div className="col-span-2 sm:col-span-1">
                           <label className="block text-[10px] font-bold text-gray-500 uppercase">
                             Note (optional)
                           </label>
@@ -1347,6 +1681,41 @@ export function PrescriptionBuilder({
                           />
                         </div>
                       </div>
+
+                      {/* Quick 1-Tap mg Picker Chips (shown when strength is empty or currently being edited) */}
+                      {(!item.strength || activeStrengthItemId === item.id) && (
+                        <div className="flex flex-wrap items-center gap-1 pt-2">
+                          <span className="text-[10px] font-bold text-gray-500 mr-0.5">
+                            Select mg:
+                          </span>
+                          {COMMON_MEDICINE_STRENGTHS.map((str) => (
+                            <button
+                              key={str}
+                              type="button"
+                              onClick={() => {
+                                updateItem(item.id, { strength: str });
+                                setActiveStrengthItemId(null);
+                              }}
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition cursor-pointer border ${
+                                item.strength === str
+                                  ? "bg-[#2A5CAA] text-white border-[#2A5CAA]"
+                                  : "bg-white text-gray-700 border-gray-200 hover:border-[#2A5CAA] hover:text-[#2A5CAA]"
+                              }`}
+                            >
+                              {str}
+                            </button>
+                          ))}
+                          {activeStrengthItemId === item.id && item.strength && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveStrengthItemId(null)}
+                              className="ml-auto text-[10px] font-bold text-[#2A5CAA] hover:underline cursor-pointer"
+                            >
+                              Done
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
@@ -1478,56 +1847,58 @@ export function PrescriptionBuilder({
                 />
               </div>
 
-              {/* Amount to be charged (For Front Desk / Billing Collection) */}
-              <div className="border-t-2 border-emerald-500/30 bg-emerald-50/50 p-4 rounded-2xl space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-black uppercase tracking-wider text-emerald-950 flex items-center gap-1.5">
-                      <CreditCard className="w-4 h-4 text-emerald-700" />
-                      AMOUNT TO BE CHARGED (TODAY&apos;S VISIT / SITTING)
-                    </span>
-                    <p className="text-[11px] text-emerald-800">
-                      Doctor fills up the amount to be charged for today&apos;s visit/consultation. In the billing section, this exact amount will be shown to collect payment.
-                    </p>
+              {/* Amount to be charged (Visible only when Billing module is enabled) */}
+              {showBilling && (
+                <div className="border-t-2 border-emerald-500/30 bg-emerald-50/50 p-4 rounded-2xl space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <span className="text-xs font-black uppercase tracking-wider text-emerald-950 flex items-center gap-1.5">
+                        <CreditCard className="w-4 h-4 text-emerald-700" />
+                        AMOUNT TO BE CHARGED (TODAY&apos;S VISIT / SITTING)
+                      </span>
+                      <p className="text-[11px] text-emerald-800">
+                        Doctor fills up the amount to be charged for today&apos;s visit/consultation. In the billing section, this exact amount will be shown to collect payment.
+                      </p>
+                    </div>
+                    {sessionFeeBdt !== "" && (
+                      <span className="font-mono font-black text-xs text-emerald-800 bg-white px-2.5 py-1 rounded-lg border border-emerald-200 shadow-2xs self-start sm:self-auto">
+                        Today: ৳{Number(sessionFeeBdt).toLocaleString()}
+                      </span>
+                    )}
                   </div>
-                  {sessionFeeBdt !== "" && (
-                    <span className="font-mono font-black text-xs text-emerald-800 bg-white px-2.5 py-1 rounded-lg border border-emerald-200 shadow-2xs self-start sm:self-auto">
-                      Today: ৳{Number(sessionFeeBdt).toLocaleString()}
-                    </span>
-                  )}
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {[0, 500, 1000, 1500, 2000, 3000, 5000].map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => setSessionFeeBdt(amt)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                        sessionFeeBdt === amt
-                          ? "bg-emerald-700 text-white shadow-xs"
-                          : "bg-white text-emerald-900 border border-emerald-200 hover:bg-emerald-100"
-                      }`}
-                    >
-                      {amt === 0 ? "৳0 (Routine / Free Follow-up)" : `৳${amt.toLocaleString()}`}
-                    </button>
-                  ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[0, 500, 1000, 1500, 2000, 3000, 5000].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setSessionFeeBdt(amt)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                          sessionFeeBdt === amt
+                            ? "bg-emerald-700 text-white shadow-xs"
+                            : "bg-white text-emerald-900 border border-emerald-200 hover:bg-emerald-100"
+                        }`}
+                      >
+                        {amt === 0 ? "৳0 (Routine / Free Follow-up)" : `৳${amt.toLocaleString()}`}
+                      </button>
+                    ))}
 
-                  <div className="flex items-center gap-1 bg-white border border-emerald-300 rounded-xl px-2.5 py-1 shadow-2xs">
-                    <span className="text-xs font-bold text-emerald-800">Custom ৳</span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={sessionFeeBdt}
-                      onChange={(e) =>
-                        setSessionFeeBdt(e.target.value === "" ? "" : Number(e.target.value))
-                      }
-                      placeholder="e.g. 1500"
-                      className="w-24 text-xs font-bold font-mono outline-none text-emerald-950"
-                    />
+                    <div className="flex items-center gap-1 bg-white border border-emerald-300 rounded-xl px-2.5 py-1 shadow-2xs">
+                      <span className="text-xs font-bold text-emerald-800">Custom ৳</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={sessionFeeBdt}
+                        onChange={(e) =>
+                          setSessionFeeBdt(e.target.value === "" ? "" : Number(e.target.value))
+                        }
+                        placeholder="e.g. 1500"
+                        className="w-24 text-xs font-bold font-mono outline-none text-emerald-950"
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </div>
@@ -1579,47 +1950,60 @@ export function PrescriptionBuilder({
             </div>
 
             <div className="space-y-3 pt-1">
-              <Link
-                href={`/app/billing/new?patientId=${patient.id}${
-                  appointmentId ? `&appointmentId=${appointmentId}` : ""
-                }${
-                  sessionFeeBdt !== "" && !isNaN(Number(sessionFeeBdt))
-                    ? `&sessionFee=${sessionFeeBdt}`
-                    : ""
-                }`}
-                className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md transition cursor-pointer"
-              >
-                <CreditCard className="w-4.5 h-4.5" />
-                <span>
-                  Proceed to Billing &amp; Collect Payment
-                  {sessionFeeBdt !== "" && Number(sessionFeeBdt) > 0
-                    ? ` (৳${Number(sessionFeeBdt).toLocaleString()})`
-                    : ""}{" "}
-                  →
-                </span>
-              </Link>
+              {showBilling && (
+                <Link
+                  href={`/app/billing/new?patientId=${patient.id}${
+                    appointmentId ? `&appointmentId=${appointmentId}` : ""
+                  }${
+                    sessionFeeBdt !== "" && !isNaN(Number(sessionFeeBdt))
+                      ? `&sessionFee=${sessionFeeBdt}`
+                      : ""
+                  }`}
+                  className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md transition cursor-pointer"
+                >
+                  <CreditCard className="w-4.5 h-4.5" />
+                  <span>
+                    Proceed to Billing &amp; Collect Payment
+                    {sessionFeeBdt !== "" && Number(sessionFeeBdt) > 0
+                      ? ` (৳${Number(sessionFeeBdt).toLocaleString()})`
+                      : ""}{" "}
+                    →
+                  </span>
+                </Link>
+              )}
 
               <Link
                 href={`/print/prescription/${savedPrescription.id}`}
                 target="_blank"
                 rel="noreferrer"
-                className="w-full py-3 px-4 rounded-xl bg-[#2A5CAA] hover:bg-[#1E4282] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition cursor-pointer"
+                className="w-full py-3.5 px-4 rounded-xl bg-[#2A5CAA] hover:bg-[#1E4282] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition cursor-pointer"
               >
                 <Printer className="w-4.5 h-4.5" />
                 <span>Open &amp; Print Prescription ↗</span>
               </Link>
 
-              <Link
-                href="/app/queue"
-                className="w-full py-3 px-4 rounded-xl bg-[#F4F4F5] hover:bg-[#E8EEF7] text-[#1C1C1E] hover:text-[#2A5CAA] font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
-              >
-                <Armchair className="w-4.5 h-4.5 text-[#2A5CAA]" />
-                <span>
-                  {showToothChart && clinic.enableChairManagement !== false
-                    ? "Return to In-Chair Queue"
-                    : "Return to Live Patient Queue"}
-                </span>
-              </Link>
+              {showQueue ? (
+                <Link
+                  href="/app/queue"
+                  className="w-full py-3 px-4 rounded-xl bg-[#F4F4F5] hover:bg-[#E8EEF7] text-[#1C1C1E] hover:text-[#2A5CAA] font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <Armchair className="w-4.5 h-4.5 text-[#2A5CAA]" />
+                  <span>
+                    {showToothChart && clinic.enableChairManagement !== false
+                      ? "Return to In-Chair Queue"
+                      : "Return to Live Patient Queue"}
+                  </span>
+                </Link>
+              ) : (
+                <Link
+                  href="/app/prescriptions/new"
+                  onClick={() => setSavedPrescription(null)}
+                  className="w-full py-3 px-4 rounded-xl bg-[#F4F4F5] hover:bg-[#E8EEF7] text-[#1C1C1E] hover:text-[#2A5CAA] font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <Plus className="w-4.5 h-4.5 text-[#2A5CAA]" />
+                  <span>Select Next Patient &amp; Write Rx</span>
+                </Link>
+              )}
 
               <button
                 type="button"
@@ -1739,8 +2123,9 @@ export function PrescriptionBuilder({
                 type="button"
                 onClick={() => {
                   const med = blockingItem.medicine;
+                  const strengthOverride = blockingItem.strengthOverride;
                   setBlockingItem(null);
-                  addMedicine(med, true);
+                  addMedicine(med, true, strengthOverride);
                 }}
                 className="px-4 py-2 rounded-xl bg-[#FF453A] hover:bg-[#D9382F] text-white text-xs font-bold transition shadow-xs"
               >

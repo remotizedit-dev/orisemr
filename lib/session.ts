@@ -4,7 +4,12 @@ import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { auth } from "./auth";
 import { db } from "@/db";
-import { tenants, users } from "@/db/schema";
+import { tenantFeatures, tenants, users } from "@/db/schema";
+import {
+  DEFAULT_ENABLED_MODULES,
+  resolveEnabledModules,
+  type TenantModulesMap,
+} from "./modules";
 
 export interface SessionContext {
   user: typeof users.$inferSelect;
@@ -15,6 +20,7 @@ export interface SessionContext {
     token: string;
   };
   tenant: typeof tenants.$inferSelect | null;
+  enabledModules: TenantModulesMap;
 }
 
 interface CachedSessionEntry {
@@ -93,16 +99,31 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
     return null;
   }
 
-  // 3. Fetch user profile and tenant in a single joined query to eliminate sequential network round trips
-  const [row] = await db
-    .select({
-      user: users,
-      tenant: tenants,
-    })
-    .from(users)
-    .leftJoin(tenants, eq(users.tenantId, tenants.id))
-    .where(eq(users.id, sessionResult.user.id))
-    .limit(1);
+  // 3. Fetch user profile, tenant, and tenant feature modules in parallel
+  const hintedTenantId =
+    (sessionResult.user as { tenantId?: string | null }).tenantId || null;
+
+  const [[row], hintedFeatureRows] = await Promise.all([
+    db
+      .select({
+        user: users,
+        tenant: tenants,
+      })
+      .from(users)
+      .leftJoin(tenants, eq(users.tenantId, tenants.id))
+      .where(eq(users.id, sessionResult.user.id))
+      .limit(1),
+    hintedTenantId
+      ? db
+          .select({
+            featureKey: tenantFeatures.featureKey,
+            platformEnabled: tenantFeatures.platformEnabled,
+            tenantEnabled: tenantFeatures.tenantEnabled,
+          })
+          .from(tenantFeatures)
+          .where(eq(tenantFeatures.tenantId, hintedTenantId))
+      : Promise.resolve(null),
+  ]);
 
   if (!row || !row.user || row.user.status !== "active") {
     if (token) sessionMemoryCache.delete(token);
@@ -114,10 +135,27 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
     return null;
   }
 
+  let featureRows = hintedFeatureRows;
+  if (row.user.tenantId && row.user.tenantId !== hintedTenantId) {
+    featureRows = await db
+      .select({
+        featureKey: tenantFeatures.featureKey,
+        platformEnabled: tenantFeatures.platformEnabled,
+        tenantEnabled: tenantFeatures.tenantEnabled,
+      })
+      .from(tenantFeatures)
+      .where(eq(tenantFeatures.tenantId, row.user.tenantId));
+  }
+
+  const enabledModules: TenantModulesMap = row.user.tenantId
+    ? resolveEnabledModules(featureRows)
+    : { ...DEFAULT_ENABLED_MODULES };
+
   const context: SessionContext = {
     user: row.user,
     session: sessionResult.session,
     tenant: row.tenant,
+    enabledModules,
   };
 
   // 4. Save to in-memory cache for subsequent instant page transitions

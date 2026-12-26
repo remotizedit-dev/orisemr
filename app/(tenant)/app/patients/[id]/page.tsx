@@ -35,7 +35,7 @@ export default async function PatientProfilePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { tenant, user } = await requireClinicStaff();
+  const { tenant, user, enabledModules } = await requireClinicStaff();
   const { id } = await params;
 
   const isAdmin = Boolean(user.role === "TENANT_ADMIN" || user.role === "SUPER_ADMIN");
@@ -205,105 +205,113 @@ export default async function PatientProfilePage({
       )
       .orderBy(desc(schema.prescriptions.createdAt)),
 
-    // 3. Fetch Invoices with Attending Doctor Name
-    db
-      .select({
-        id: schema.invoices.id,
-        invoiceCode: schema.invoices.invoiceCode,
-        subtotalBdt: schema.invoices.subtotalBdt,
-        discountBdt: schema.invoices.discountBdt,
-        totalBdt: schema.invoices.totalBdt,
-        paidBdt: schema.invoices.paidBdt,
-        status: schema.invoices.status,
-        createdAt: schema.invoices.createdAt,
-        doctorName: schema.users.name,
-      })
-      .from(schema.invoices)
-      .leftJoin(schema.users, eq(schema.invoices.doctorId, schema.users.id))
-      .where(
-        and(
-          eq(schema.invoices.tenantId, tenant.id),
-          eq(schema.invoices.patientId, id)
-        )
-      )
-      .orderBy(desc(schema.invoices.createdAt)),
+    // 3. Fetch Invoices with Attending Doctor Name (only when billing enabled)
+    enabledModules.billing
+      ? db
+          .select({
+            id: schema.invoices.id,
+            invoiceCode: schema.invoices.invoiceCode,
+            subtotalBdt: schema.invoices.subtotalBdt,
+            discountBdt: schema.invoices.discountBdt,
+            totalBdt: schema.invoices.totalBdt,
+            paidBdt: schema.invoices.paidBdt,
+            status: schema.invoices.status,
+            createdAt: schema.invoices.createdAt,
+            doctorName: schema.users.name,
+          })
+          .from(schema.invoices)
+          .leftJoin(schema.users, eq(schema.invoices.doctorId, schema.users.id))
+          .where(
+            and(
+              eq(schema.invoices.tenantId, tenant.id),
+              eq(schema.invoices.patientId, id)
+            )
+          )
+          .orderBy(desc(schema.invoices.createdAt))
+      : Promise.resolve([]),
 
-    // 4. Fetch Payments received for this patient
-    db
-      .select({
-        id: schema.payments.id,
-        invoiceId: schema.payments.invoiceId,
-        invoiceCode: schema.invoices.invoiceCode,
-        amountBdt: schema.payments.amountBdt,
-        method: schema.payments.method,
-        transactionRef: schema.payments.transactionRef,
-        note: schema.payments.note,
-        paidAt: schema.payments.paidAt,
-        receivedByName: schema.users.name,
-      })
-      .from(schema.payments)
-      .innerJoin(
-        schema.invoices,
-        eq(schema.payments.invoiceId, schema.invoices.id)
-      )
-      .leftJoin(
-        schema.users,
-        eq(schema.payments.receivedBy, schema.users.id)
-      )
-      .where(
-        and(
-          eq(schema.payments.tenantId, tenant.id),
-          eq(schema.invoices.patientId, id),
-          isNull(schema.payments.deletedAt)
-        )
-      )
-      .orderBy(desc(schema.payments.paidAt)),
+    // 4. Fetch Payments received for this patient (only when billing enabled)
+    enabledModules.billing
+      ? db
+          .select({
+            id: schema.payments.id,
+            invoiceId: schema.payments.invoiceId,
+            invoiceCode: schema.invoices.invoiceCode,
+            amountBdt: schema.payments.amountBdt,
+            method: schema.payments.method,
+            transactionRef: schema.payments.transactionRef,
+            note: schema.payments.note,
+            paidAt: schema.payments.paidAt,
+            receivedByName: schema.users.name,
+          })
+          .from(schema.payments)
+          .innerJoin(
+            schema.invoices,
+            eq(schema.payments.invoiceId, schema.invoices.id)
+          )
+          .leftJoin(
+            schema.users,
+            eq(schema.payments.receivedBy, schema.users.id)
+          )
+          .where(
+            and(
+              eq(schema.payments.tenantId, tenant.id),
+              eq(schema.invoices.patientId, id),
+              isNull(schema.payments.deletedAt)
+            )
+          )
+          .orderBy(desc(schema.payments.paidAt))
+      : Promise.resolve([]),
 
-    // 4. Fetch Appointments
-    db
-      .select({
-        id: schema.appointments.id,
-        code: schema.appointments.appointmentCode,
-        startTime: schema.appointments.startTime,
-        status: schema.appointments.status,
-        doctorName: schema.users.name,
-      })
-      .from(schema.appointments)
-      .innerJoin(
-        schema.users,
-        eq(schema.appointments.doctorId, schema.users.id)
-      )
-      .where(
-        and(
-          eq(schema.appointments.tenantId, tenant.id),
-          eq(schema.appointments.patientId, id)
-        )
-      )
-      .orderBy(desc(schema.appointments.startTime)),
+    // 4. Fetch Appointments (only when appointments enabled)
+    enabledModules.appointments
+      ? db
+          .select({
+            id: schema.appointments.id,
+            code: schema.appointments.appointmentCode,
+            startTime: schema.appointments.startTime,
+            status: schema.appointments.status,
+            doctorName: schema.users.name,
+          })
+          .from(schema.appointments)
+          .innerJoin(
+            schema.users,
+            eq(schema.appointments.doctorId, schema.users.id)
+          )
+          .where(
+            and(
+              eq(schema.appointments.tenantId, tenant.id),
+              eq(schema.appointments.patientId, id)
+            )
+          )
+          .orderBy(desc(schema.appointments.startTime))
+      : Promise.resolve([]),
 
-    // 5. Fetch Attachments / Reports
-    db
-      .select({
-        id: schema.attachments.id,
-        title: schema.attachments.title,
-        kind: schema.attachments.kind,
-        reportCode: schema.attachments.reportCode,
-        s3Key: schema.attachments.s3Key,
-        contentType: schema.attachments.contentType,
-        sizeBytes: schema.attachments.sizeBytes,
-        uploadedAt: schema.attachments.uploadedAt,
-        uploadedByName: schema.users.name,
-      })
-      .from(schema.attachments)
-      .leftJoin(schema.users, eq(schema.attachments.uploadedBy, schema.users.id))
-      .where(
-        and(
-          eq(schema.attachments.tenantId, tenant.id),
-          eq(schema.attachments.patientId, id),
-          sql`${schema.attachments.deletedAt} IS NULL`
-        )
-      )
-      .orderBy(desc(schema.attachments.uploadedAt)),
+    // 5. Fetch Attachments / Reports (only when reports enabled)
+    enabledModules.reports
+      ? db
+          .select({
+            id: schema.attachments.id,
+            title: schema.attachments.title,
+            kind: schema.attachments.kind,
+            reportCode: schema.attachments.reportCode,
+            s3Key: schema.attachments.s3Key,
+            contentType: schema.attachments.contentType,
+            sizeBytes: schema.attachments.sizeBytes,
+            uploadedAt: schema.attachments.uploadedAt,
+            uploadedByName: schema.users.name,
+          })
+          .from(schema.attachments)
+          .leftJoin(schema.users, eq(schema.attachments.uploadedBy, schema.users.id))
+          .where(
+            and(
+              eq(schema.attachments.tenantId, tenant.id),
+              eq(schema.attachments.patientId, id),
+              sql`${schema.attachments.deletedAt} IS NULL`
+            )
+          )
+          .orderBy(desc(schema.attachments.uploadedAt))
+      : Promise.resolve([]),
   ]);
 
   const enrichedAttachments = attachments.map((att) => ({
@@ -500,13 +508,18 @@ export default async function PatientProfilePage({
           assignedDoctorName={assignedDoctorName}
           doctors={doctors}
           canSwitchDoctor={!isPureDoctor}
+          enabledModules={enabledModules}
         />
       </div>
 
       {/* Profile Sections Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column (2 cols): Prescriptions & Visits History */}
-        <div className="lg:col-span-2 space-y-6">
+        {/* Left Column (2 cols when reports enabled, full 3 cols otherwise): Prescriptions & Visits History */}
+        <div
+          className={`${
+            enabledModules.reports ? "lg:col-span-2" : "lg:col-span-3"
+          } space-y-6`}
+        >
           {/* Prescriptions History */}
           <div className="glass-panel rounded-2xl border border-[#E4E4E7] overflow-hidden">
             <div className="p-4 border-b border-[#E4E4E7] flex items-center justify-between">
@@ -533,90 +546,96 @@ export default async function PatientProfilePage({
             />
           </div>
 
-          {/* Appointments History */}
-          <div className="glass-panel rounded-2xl border border-[#E4E4E7] overflow-hidden">
-            <div className="p-4 border-b border-[#E4E4E7]">
-              <h2 className="text-sm font-bold text-[#1C1C1E] flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-[#FF9F0A]" />
-                <span>Appointments ({appointments.length})</span>
-              </h2>
-            </div>
+          {/* Appointments History (only when appointments module is enabled) */}
+          {enabledModules.appointments && (
+            <div className="glass-panel rounded-2xl border border-[#E4E4E7] overflow-hidden">
+              <div className="p-4 border-b border-[#E4E4E7]">
+                <h2 className="text-sm font-bold text-[#1C1C1E] flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-[#FF9F0A]" />
+                  <span>Appointments ({appointments.length})</span>
+                </h2>
+              </div>
 
-            <div className="divide-y divide-[#E4E4E7]">
-              {appointments.length === 0 ? (
-                <div className="p-8 text-center text-xs text-[#6B7280]">
-                  No past appointments recorded.
-                </div>
-              ) : (
-                appointments.map((apt) => (
-                  <div
-                    key={apt.id}
-                    className="p-3.5 hover:bg-white/80 transition flex items-center justify-between text-xs"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-md bg-[#E8EEF7] text-[#2A5CAA] border border-[#2A5CAA]/20">
-                          {apt.code}
-                        </span>
-                        <span className="text-[#8E8E93] text-xs">•</span>
-                        <span className="text-[#6B7280] font-medium">
-                          {formatDhakaDate(apt.startTime, "dd MMM yyyy, hh:mm a")}
+              <div className="divide-y divide-[#E4E4E7]">
+                {appointments.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-[#6B7280]">
+                    No past appointments recorded.
+                  </div>
+                ) : (
+                  appointments.map((apt) => (
+                    <div
+                      key={apt.id}
+                      className="p-3.5 hover:bg-white/80 transition flex items-center justify-between text-xs"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-md bg-[#E8EEF7] text-[#2A5CAA] border border-[#2A5CAA]/20">
+                            {apt.code}
+                          </span>
+                          <span className="text-[#8E8E93] text-xs">•</span>
+                          <span className="text-[#6B7280] font-medium">
+                            {formatDhakaDate(apt.startTime, "dd MMM yyyy, hh:mm a")}
+                          </span>
+                        </div>
+                        <span className="block text-[11px] text-[#6B7280] mt-0.5">
+                          Doctor: {formatDoctorName(apt.doctorName)}
                         </span>
                       </div>
-                      <span className="block text-[11px] text-[#6B7280] mt-0.5">
-                        Dentist: {formatDoctorName(apt.doctorName)}
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                          apt.status === "completed"
+                            ? "bg-[#E8F8EE] text-[#30D158]"
+                            : apt.status === "confirmed"
+                              ? "bg-[#E8EEF7] text-[#2A5CAA]"
+                              : "bg-[#F4F4F5] text-[#6B7280]"
+                        }`}
+                      >
+                        {apt.status}
                       </span>
                     </div>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${apt.status === "completed"
-                          ? "bg-[#E8F8EE] text-[#30D158]"
-                          : apt.status === "confirmed"
-                            ? "bg-[#E8EEF7] text-[#2A5CAA]"
-                            : "bg-[#F4F4F5] text-[#6B7280]"
-                        }`}
-                    >
-                      {apt.status}
-                    </span>
-                  </div>
-                ))
-              )}
+                  ))
+                )}
+              </div>
             </div>
-          </div>
-
+          )}
         </div>
 
         {/* Right Column (1 col): Clinical Reports & Uploaded Documents */}
-        <div className="space-y-6">
-          <PatientDocumentsTray
-            patientId={patient.id}
-            initialAttachments={enrichedAttachments}
-          />
-        </div>
+        {enabledModules.reports && (
+          <div className="space-y-6">
+            <PatientDocumentsTray
+              patientId={patient.id}
+              initialAttachments={enrichedAttachments}
+            />
+          </div>
+        )}
       </div>
 
-      {/* Patient Financial Payment Ledger */}
-      <section className="space-y-3 pt-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CreditCard className="w-5 h-5 text-[#2A5CAA]" />
-            <h2 className="text-base font-black text-[#1C1C1E] tracking-tight">
-              Patient Financial Ledger &amp; Billing History
-            </h2>
+      {/* Patient Financial Payment Ledger (only when billing module is enabled) */}
+      {enabledModules.billing && (
+        <section className="space-y-3 pt-2">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-[#2A5CAA]" />
+              <h2 className="text-base font-black text-[#1C1C1E] tracking-tight">
+                Patient Financial Ledger &amp; Billing History
+              </h2>
+            </div>
+            <span className="text-xs text-[#6B7280]">
+              Complete billing statement of fees charged, payment receipts, and dues
+            </span>
           </div>
-          <span className="text-xs text-[#6B7280]">
-            Complete billing statement of fees charged, payment receipts, and dues
-          </span>
-        </div>
 
-        <PatientPaymentLedger
-          patientId={patient.id}
-          patientName={patient.name}
-          patientPhone={patient.phone}
-          invoices={invoices}
-          payments={payments}
-          isAdmin={isAdmin}
-        />
-      </section>
+          <PatientPaymentLedger
+            patientId={patient.id}
+            patientName={patient.name}
+            patientPhone={patient.phone}
+            invoices={invoices}
+            payments={payments}
+            isAdmin={isAdmin}
+          />
+        </section>
+      )}
     </div>
   );
 }

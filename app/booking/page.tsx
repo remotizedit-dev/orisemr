@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import DemoBookingClient from "@/components/landing/DemoBookingClient";
+import MetaPixel from "@/components/landing/MetaPixel";
 
 export const metadata: Metadata = {
   title: "Book a Free Live Demo — ফ্রি ডেমো বুকিং",
@@ -8,5 +9,10 @@ export const metadata: Metadata = {
 };
 
 export default function DemoBookingPage() {
-  return <DemoBookingClient />;
+  return (
+    <>
+      <MetaPixel />
+      <DemoBookingClient />
+    </>
+  );
 }

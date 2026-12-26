@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Stethoscope, Pin, PinOff, PanelLeft, ChevronLeft } from "lucide-react";
 import { TenantSidebarNav } from "./TenantSidebarNav";
 import SignOutButton from "@/components/auth/SignOutButton";
+import type { TenantModulesMap } from "@/lib/modules";
 
 interface TenantDesktopSidebarProps {
   user: {
@@ -19,12 +20,14 @@ interface TenantDesktopSidebarProps {
     brandColor?: string | null;
   };
   tenantLogoUrl?: string | null;
+  enabledModules?: TenantModulesMap;
 }
 
 export function TenantDesktopSidebar({
   user,
   tenant,
   tenantLogoUrl,
+  enabledModules,
 }: TenantDesktopSidebarProps) {
   const [isPinned, setIsPinned] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -160,6 +163,7 @@ export function TenantDesktopSidebar({
           <TenantSidebarNav
             userRole={user.role}
             brandColor={tenant.brandColor || "#2A5CAA"}
+            enabledModules={enabledModules}
           />
         </div>
 

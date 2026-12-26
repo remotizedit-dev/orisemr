@@ -16,6 +16,7 @@ import {
   Check,
   CreditCard,
   ExternalLink,
+  FileText,
   Loader2,
   Phone,
   Plus,
@@ -53,6 +54,7 @@ export default function NewPatientPage() {
   }, []);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitMode, setSubmitMode] = useState<"profile" | "rx">("profile");
   const [duplicateWarning, setDuplicateWarning] = useState<{
     id: string;
     name: string;
@@ -87,8 +89,7 @@ export default function NewPatientPage() {
     } catch { }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitPatient = async (destination: "profile" | "rx") => {
     if (!name || !phone) {
       toast.error("Please enter patient name and mobile number");
       return;
@@ -100,6 +101,7 @@ export default function NewPatientPage() {
       return;
     }
 
+    setSubmitMode(destination);
     setIsSubmitting(true);
     try {
       const res = await registerPatientAction({
@@ -124,12 +126,21 @@ export default function NewPatientPage() {
         toast.info("Welcome details and card registration email are being sent in the background.");
       }
       if (res?.patientId) {
-        router.push(`/app/patients/${res.patientId}`);
+        if (destination === "rx") {
+          router.push(`/app/prescriptions/new?patientId=${res.patientId}`);
+        } else {
+          router.push(`/app/patients/${res.patientId}`);
+        }
       }
     } catch (err: any) {
       toast.error(err?.message || "Failed to register patient");
       setIsSubmitting(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitPatient("profile");
   };
 
   return (
@@ -382,22 +393,41 @@ export default function NewPatientPage() {
           </div>
         </div>
 
-        {/* Submit Button */}
-        <div className="pt-2 pb-12 sm:pb-16">
+        {/* Submit Buttons: Open Profile OR Immediately Write Digital Rx */}
+        <div className="pt-2 pb-12 sm:pb-16 grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-3.5 px-6 rounded-xl bg-[#2A5CAA] hover:bg-[#224b8c] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#2A5CAA]/25 transition disabled:opacity-50 cursor-pointer"
+            className="w-full py-3.5 px-5 rounded-xl bg-white hover:bg-[#F4F4F5] text-[#1C1C1E] border border-[#CBD5E1] font-bold text-sm flex items-center justify-center gap-2 shadow-xs transition disabled:opacity-50 cursor-pointer"
           >
-            {isSubmitting ? (
+            {isSubmitting && submitMode === "profile" ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin text-[#2A5CAA]" />
                 <span>Registering Patient...</span>
               </>
             ) : (
               <>
-                <UserPlus className="w-4 h-4" />
-                <span>Register Patient &amp; Open Profile</span>
+                <UserPlus className="w-4 h-4 text-[#2A5CAA]" />
+                <span>Register &amp; Open Profile</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={() => submitPatient("rx")}
+            className="w-full py-3.5 px-5 rounded-xl bg-[#2A5CAA] hover:bg-[#224b8c] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#2A5CAA]/25 transition disabled:opacity-50 cursor-pointer"
+          >
+            {isSubmitting && submitMode === "rx" ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Opening Digital Rx...</span>
+              </>
+            ) : (
+              <>
+                <FileText className="w-4 h-4" />
+                <span>Register &amp; Write Digital Rx →</span>
               </>
             )}
           </button>

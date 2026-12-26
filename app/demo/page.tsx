@@ -1,5 +1,6 @@
 import { getSystemSetting } from "@/lib/settings";
 import LandingPageClient from "@/components/landing/LandingPageClient";
+import MetaPixel from "@/components/landing/MetaPixel";
 
 export const metadata = {
   title: "Oris EMR — ফ্রি ডেমো ও অফার | Doctor & Medical Chamber Software",
@@ -13,5 +14,10 @@ export default async function DemoPage() {
     "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
   );
 
-  return <LandingPageClient initialVideoUrl={landingVideoUrl} />;
+  return (
+    <>
+      <MetaPixel />
+      <LandingPageClient initialVideoUrl={landingVideoUrl} />
+    </>
+  );
 }

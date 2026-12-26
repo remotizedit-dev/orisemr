@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -13,7 +14,10 @@ export const metadata = {
 };
 
 export default async function AppointmentsPage({ searchParams }: Props) {
-  const { tenant, user } = await requireClinicStaff();
+  const { tenant, user, enabledModules } = await requireClinicStaff();
+  if (!enabledModules.appointments) {
+    redirect("/app");
+  }
   const params = await searchParams;
 
   const isPureDoctor = Boolean(

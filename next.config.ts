@@ -1,5 +1,25 @@
 import type { NextConfig } from "next";
 
+// unsafe-eval only in dev (React Refresh). unsafe-inline stays until nonce-based CSP is added.
+const csp = (extraScriptSrc = "") =>
+  [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : ""}${extraScriptSrc}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data: https:",
+    "connect-src 'self' https: wss:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
+    "child-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
+    "frame-ancestors 'self'",
+  ].join("; ");
+
+// Public marketing pages that load the Meta Pixel (components/landing/MetaPixel.tsx).
+const PIXEL_PAGES = ["/", "/demo", "/booking"];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   transpilePackages: ["framer-motion", "motion-dom"],
@@ -41,24 +61,20 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: [
-              "default-src 'self'",
-              // unsafe-eval only in dev (React Refresh). unsafe-inline stays until nonce-based CSP is added.
-              `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : ""}`,
-              "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https:",
-              "font-src 'self' data: https:",
-              "connect-src 'self' https: wss:",
-              "object-src 'none'",
-              "base-uri 'self'",
-              "form-action 'self'",
-              "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
-              "child-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
-              "frame-ancestors 'self'",
-            ].join("; "),
+            value: csp(),
           },
         ],
       },
+      // Listed after "/(.*)" so this CSP wins on these paths only.
+      ...PIXEL_PAGES.map((source) => ({
+        source,
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: csp(" https://connect.facebook.net"),
+          },
+        ],
+      })),
     ];
   },
 };

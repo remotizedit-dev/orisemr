@@ -2,8 +2,18 @@
 
 import { tempPasswordProblem } from "@/lib/temp-password";
 import { revalidatePath } from "next/cache";
-import { requireSuperAdmin, invalidateSession } from "@/lib/session";
+import {
+  requireSuperAdmin,
+  invalidateSession,
+  invalidateTenantSessions,
+} from "@/lib/session";
 import { createClinicWithMasterCatalog } from "@/lib/clinic/create-clinic";
+import {
+  MODULE_KEYS,
+  normalizeModulesMap,
+  type ModuleKey,
+  type TenantModulesMap,
+} from "@/lib/modules";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { and, eq, ne } from "drizzle-orm";
@@ -25,6 +35,19 @@ export async function createClinicAction(formData: FormData): Promise<{
   const enableToothChartRaw = formData.get("enableToothChart");
   const enableToothChart =
     enableToothChartRaw !== null ? enableToothChartRaw === "on" || enableToothChartRaw === "true" : undefined;
+  const modulePackage = (formData.get("modulePackage") as string || "").trim() || undefined;
+  const enabledModulesJson = (formData.get("enabledModulesJson") as string || "").trim();
+  let parsedEnabledModules: Partial<Record<ModuleKey, boolean>> | undefined = undefined;
+  if (enabledModulesJson) {
+    try {
+      const parsed = JSON.parse(enabledModulesJson);
+      if (parsed && typeof parsed === "object") {
+        parsedEnabledModules = parsed as Partial<Record<ModuleKey, boolean>>;
+      }
+    } catch {
+      // Fallback cleanly to modulePackage defaults if JSON malformed
+    }
+  }
   const phone = (formData.get("phone") as string || "").trim() || undefined;
   const email = (formData.get("email") as string || "").trim() || undefined;
   const address = (formData.get("address") as string || "").trim() || undefined;
@@ -104,6 +127,8 @@ export async function createClinicAction(formData: FormData): Promise<{
       shortCode,
       specialty,
       enableToothChart,
+      modulePackage,
+      enabledModules: parsedEnabledModules,
       phone,
       email,
       address,
@@ -132,6 +157,8 @@ export async function createClinicAction(formData: FormData): Promise<{
         shortCode,
         specialty: result.tenant.specialty,
         enableToothChart: result.tenant.enableToothChart,
+        modulePackage: modulePackage || "full_emr",
+        enabledModules: parsedEnabledModules,
         phone,
         email,
         address,
@@ -510,6 +537,91 @@ export async function updateTenantDetailsAction(input: UpdateTenantDetailsInput)
   } catch (err: any) {
     console.error("[UPDATE TENANT DETAILS ERROR]:", err);
     return { success: false, error: err?.message || "Failed to update clinic details." };
+  }
+}
+
+export async function updateTenantModulesAction(
+  tenantId: string,
+  modulesInput: Partial<Record<ModuleKey, boolean>>
+): Promise<{
+  success: boolean;
+  enabledModules?: TenantModulesMap;
+  error?: string;
+}> {
+  const session = await requireSuperAdmin();
+
+  try {
+    const [tenant] = await db
+      .select({
+        id: schema.tenants.id,
+        name: schema.tenants.name,
+        slug: schema.tenants.slug,
+      })
+      .from(schema.tenants)
+      .where(eq(schema.tenants.id, tenantId))
+      .limit(1);
+
+    if (!tenant) {
+      return { success: false, error: "Clinic chamber not found." };
+    }
+
+    const normalized = normalizeModulesMap(modulesInput);
+    const now = new Date();
+
+    await db.transaction(async (tx) => {
+      for (const featureKey of MODULE_KEYS) {
+        const isEnabled = normalized[featureKey];
+        await tx
+          .insert(schema.tenantFeatures)
+          .values({
+            tenantId: tenant.id,
+            featureKey,
+            platformEnabled: isEnabled,
+            tenantEnabled: isEnabled,
+            updatedAt: now,
+          })
+          .onConflictDoUpdate({
+            target: [schema.tenantFeatures.tenantId, schema.tenantFeatures.featureKey],
+            set: {
+              platformEnabled: isEnabled,
+              tenantEnabled: isEnabled,
+              updatedAt: now,
+            },
+          });
+      }
+    });
+
+    // Immediately evict cached sessions so clinic staff UI updates without delay
+    invalidateTenantSessions(tenant.id);
+    invalidateSession();
+
+    await logAudit({
+      action: "TENANT_MODULES_UPDATED",
+      entityType: "tenant",
+      entityId: tenant.id,
+      actorId: session.user.id,
+      tenantId: tenant.id,
+      after: {
+        enabledModules: normalized,
+      },
+    });
+
+    await deleteCachePattern("tenant:*");
+    await deleteCachePattern("booking:*");
+
+    revalidatePath(`/platform/tenants/${tenant.id}`);
+    revalidatePath("/platform/tenants");
+    revalidatePath("/app");
+    revalidatePath(`/book/${tenant.slug}`);
+    revalidatePath(`/display/${tenant.slug}`);
+
+    return { success: true, enabledModules: normalized };
+  } catch (err: any) {
+    console.error("[UPDATE TENANT MODULES ERROR]:", err);
+    return {
+      success: false,
+      error: err?.message || "Failed to update clinic modules.",
+    };
   }
 }
 

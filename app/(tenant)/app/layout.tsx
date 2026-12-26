@@ -36,9 +36,16 @@ export default async function TenantAppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { user, tenant } = await requireClinicStaff();
+  const { user, tenant, enabledModules } = await requireClinicStaff();
   const mustChangePassword = Boolean((user.preferences as Record<string, unknown>)?.mustChangePassword);
   const tenantLogoUrl = tenant.logoKey ? getFileUrl(tenant.logoKey) : null;
+  const canPrescribe = Boolean(
+    (user.isDoctor ||
+      user.role === "DOCTOR" ||
+      user.role === "TENANT_ADMIN" ||
+      user.role === "SUPER_ADMIN") &&
+      user.role !== "RECEPTIONIST"
+  );
 
   return (
     <div className="min-h-screen bg-[#F4F4F5] flex">
@@ -46,11 +53,22 @@ export default async function TenantAppLayout({
       <FirstLoginPasswordModal mustChange={mustChangePassword} userName={user.name} />
 
       {/* Global Barcode Hardware Scanner Listener */}
-      <ScanListener tenantId={tenant.id} tenantShortCode={tenant.shortCode} />
-      <CommandPalette tenantId={tenant.id} tenantShortCode={tenant.shortCode} />
+      {enabledModules.camera_scan && (
+        <ScanListener tenantId={tenant.id} tenantShortCode={tenant.shortCode} />
+      )}
+      <CommandPalette
+        tenantId={tenant.id}
+        tenantShortCode={tenant.shortCode}
+        enabledModules={enabledModules}
+      />
 
       {/* Interactive Auto-Hide & Hover Desktop Sidebar */}
-      <TenantDesktopSidebar user={user} tenant={tenant} tenantLogoUrl={tenantLogoUrl} />
+      <TenantDesktopSidebar
+        user={user}
+        tenant={tenant}
+        tenantLogoUrl={tenantLogoUrl}
+        enabledModules={enabledModules}
+      />
 
       {/* Main Workspace Frame */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -76,6 +94,7 @@ export default async function TenantAppLayout({
               brandColor={tenant.brandColor || "#2A5CAA"}
               tenantSlug={tenant.slug}
               tenantLogoUrl={tenantLogoUrl}
+              enabledModules={enabledModules}
             />
             <div className="flex-1 min-w-0">
               <SearchTrigger />
@@ -90,21 +109,25 @@ export default async function TenantAppLayout({
               tenantName={tenant.name}
               triggerButton={true}
             />
-            <ScanModal
-              tenantId={tenant.id}
-              tenantShortCode={tenant.shortCode}
-              triggerButton={true}
-            />
+            {enabledModules.camera_scan && (
+              <ScanModal
+                tenantId={tenant.id}
+                tenantShortCode={tenant.shortCode}
+                triggerButton={true}
+              />
+            )}
             <NotificationBell />
-            <Link
-              href={`/book/${tenant.slug}`}
-              target="_blank"
-              rel="noreferrer"
-              className="text-sm font-bold text-[#2A5CAA] bg-[#E8EEF7] hover:bg-[#2A5CAA] hover:text-white px-3.5 py-2 rounded-xl transition shadow-2xs hidden lg:inline-flex items-center gap-1.5"
-            >
-              <span>Public Booking Page</span>
-              <span>↗</span>
-            </Link>
+            {enabledModules.public_booking && enabledModules.appointments && (
+              <Link
+                href={`/book/${tenant.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-bold text-[#2A5CAA] bg-[#E8EEF7] hover:bg-[#2A5CAA] hover:text-white px-3.5 py-2 rounded-xl transition shadow-2xs hidden lg:inline-flex items-center gap-1.5"
+              >
+                <span>Public Booking Page</span>
+                <span>↗</span>
+              </Link>
+            )}
 
             {/* User Profile Pill & Prominent Header Log Out Button */}
             <div className="flex items-center gap-2 sm:gap-3 pl-2 sm:pl-3 border-l border-[#E4E4E7]">
@@ -140,8 +163,11 @@ export default async function TenantAppLayout({
         <main className="flex-1 px-3 sm:px-5 lg:px-6 pt-4 pb-28 sm:pb-32 w-full">{children}</main>
       </div>
 
-      {/* Global Floating Action Docker (New Patient & Book Appointment) */}
-      <GlobalActionDock />
+      {/* Global Floating Action Docker (New Patient & Book Appointment / Write Rx) */}
+      <GlobalActionDock
+        enabledModules={enabledModules}
+        canPrescribe={canPrescribe}
+      />
     </div>
   );
 }

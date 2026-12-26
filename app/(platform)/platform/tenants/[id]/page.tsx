@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { TenantStatusToggle } from "@/components/platform/TenantStatusToggle";
 import { EditTenantModal } from "@/components/platform/EditTenantModal";
+import { TenantModulesCard } from "@/components/platform/TenantModulesCard";
+import { resolveEnabledModules } from "@/lib/modules";
 
 export default async function TenantDetailPage({
   params,
@@ -51,6 +53,7 @@ export default async function TenantDetailPage({
     .from(schema.tenantFeatures)
     .where(eq(schema.tenantFeatures.tenantId, id));
 
+  const enabledModules = resolveEnabledModules(features);
   const specDef = getSpecialtyDefinition(tenant.specialty);
 
   return (
@@ -268,30 +271,11 @@ export default async function TenantDetailPage({
             )}
           </div>
 
-          {/* Features Toggle Preview */}
-          <div className="glass-panel p-5 rounded-2xl border border-[#E4E4E7] space-y-3">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-[#1C1C1E]">
-              Plan Feature Flags
-            </h2>
-            <div className="space-y-2">
-              {features.map((f) => (
-                <div key={f.featureKey} className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-[#1C1C1E] capitalize">
-                    {f.featureKey.replace("_", " ")}
-                  </span>
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      f.platformEnabled
-                        ? "bg-[#E8F8EE] text-[#30D158]"
-                        : "bg-[#FFEBEA] text-[#FF453A]"
-                    }`}
-                  >
-                    {f.platformEnabled ? "Enabled" : "Disabled"}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
+          {/* Interactive EMR Modules & Package Manager */}
+          <TenantModulesCard
+            tenantId={tenant.id}
+            initialModules={enabledModules}
+          />
         </div>
       </div>
     </div>

@@ -21,10 +21,12 @@ import {
 import { resolveCode } from "@/lib/barcode/resolve-code";
 import { searchPatientsForBookingAction } from "@/app/(tenant)/app/appointments/actions";
 import { toast } from "sonner";
+import type { TenantModulesMap } from "@/lib/modules";
 
 interface CommandPaletteProps {
   tenantId: string;
   tenantShortCode: string;
+  enabledModules?: TenantModulesMap;
 }
 
 interface PatientSearchResult {
@@ -37,7 +39,11 @@ interface PatientSearchResult {
   bloodGroup?: string | null;
 }
 
-export function CommandPalette({ tenantId, tenantShortCode }: CommandPaletteProps) {
+export function CommandPalette({
+  tenantId,
+  tenantShortCode,
+  enabledModules,
+}: CommandPaletteProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -243,16 +249,18 @@ export function CommandPalette({ tenantId, tenantShortCode }: CommandPaletteProp
                 heading="Quick Navigation"
                 className="text-[11px] font-bold text-[#6B7280] uppercase tracking-wider px-2 py-1 pt-2"
               >
-                <Command.Item
-                  onSelect={() => {
-                    setOpen(false);
-                    router.push("/app/queue");
-                  }}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1C1C1E] hover:bg-[#E8EEF7] hover:text-[#2A5CAA] cursor-pointer transition"
-                >
-                  <Layers className="w-4 h-4 text-[#2A5CAA]" />
-                  <span>Live Chamber Queue</span>
-                </Command.Item>
+                {(!enabledModules || enabledModules.queue) && (
+                  <Command.Item
+                    onSelect={() => {
+                      setOpen(false);
+                      router.push("/app/queue");
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1C1C1E] hover:bg-[#E8EEF7] hover:text-[#2A5CAA] cursor-pointer transition"
+                  >
+                    <Layers className="w-4 h-4 text-[#2A5CAA]" />
+                    <span>Live Chamber Queue</span>
+                  </Command.Item>
+                )}
 
                 <Command.Item
                   onSelect={() => {
@@ -268,24 +276,39 @@ export function CommandPalette({ tenantId, tenantShortCode }: CommandPaletteProp
                 <Command.Item
                   onSelect={() => {
                     setOpen(false);
-                    router.push("/app/appointments/new");
+                    router.push("/app/prescriptions/new");
                   }}
                   className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1C1C1E] hover:bg-[#E8EEF7] hover:text-[#2A5CAA] cursor-pointer transition"
                 >
-                  <Calendar className="w-4 h-4 text-[#FF9F0A]" />
-                  <span>Book Appointment</span>
+                  <FileText className="w-4 h-4 text-[#2A5CAA]" />
+                  <span>Write Digital Prescription (Rx)</span>
                 </Command.Item>
 
-                <Command.Item
-                  onSelect={() => {
-                    setOpen(false);
-                    router.push("/app/billing");
-                  }}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1C1C1E] hover:bg-[#E8EEF7] hover:text-[#2A5CAA] cursor-pointer transition"
-                >
-                  <CreditCard className="w-4 h-4 text-[#2A5CAA]" />
-                  <span>Billing &amp; Invoices</span>
-                </Command.Item>
+                {(!enabledModules || enabledModules.appointments) && (
+                  <Command.Item
+                    onSelect={() => {
+                      setOpen(false);
+                      router.push("/app/appointments/new");
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1C1C1E] hover:bg-[#E8EEF7] hover:text-[#2A5CAA] cursor-pointer transition"
+                  >
+                    <Calendar className="w-4 h-4 text-[#FF9F0A]" />
+                    <span>Book Appointment</span>
+                  </Command.Item>
+                )}
+
+                {(!enabledModules || enabledModules.billing) && (
+                  <Command.Item
+                    onSelect={() => {
+                      setOpen(false);
+                      router.push("/app/billing");
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1C1C1E] hover:bg-[#E8EEF7] hover:text-[#2A5CAA] cursor-pointer transition"
+                  >
+                    <CreditCard className="w-4 h-4 text-[#2A5CAA]" />
+                    <span>Billing &amp; Invoices</span>
+                  </Command.Item>
+                )}
 
                 <Command.Item
                   onSelect={() => {
