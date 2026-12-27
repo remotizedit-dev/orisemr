@@ -2,7 +2,7 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 import readline from "node:readline/promises";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -102,13 +102,19 @@ async function main() {
         const [existingAccount] = await db
           .select()
           .from(schema.accounts)
-          .where(eq(schema.accounts.userId, existingAdmin.id))
+          .where(
+            and(
+              eq(schema.accounts.userId, existingAdmin.id),
+              eq(schema.accounts.providerId, "credential")
+            )
+          )
           .limit(1);
 
         if (existingAccount) {
           await db
             .update(schema.accounts)
             .set({
+              accountId: existingAdmin.id,
               password: hashedPassword,
               updatedAt: new Date(),
             })

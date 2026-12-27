@@ -16,6 +16,7 @@ import {
   Clock,
   Loader2,
   ExternalLink,
+  MessageSquare,
   Share2,
   Trash2,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import {
   getPrescriptionDetailsAction,
   updatePrescriptionDetailsAction,
 } from "@/app/(tenant)/app/prescriptions/actions";
+import { sendPrescriptionSmsAction } from "@/app/(tenant)/app/sms-actions";
 import { getSignedPrintUrlAction } from "@/app/(print)/actions";
 import { DeletePrescriptionModal } from "./DeletePrescriptionModal";
 
@@ -65,6 +67,30 @@ export function PrescriptionViewModal({
   const [investigations, setInvestigations] = useState("");
   const [nextVisitDate, setNextVisitDate] = useState("");
   const [isSharing, setIsSharing] = useState(false);
+  const [isSendingSms, setIsSendingSms] = useState(false);
+
+  async function handleSendSms() {
+    if (!data?.prescription?.id) return;
+    setIsSendingSms(true);
+    try {
+      const res = await sendPrescriptionSmsAction(data.prescription.id);
+      if (res.sent) {
+        toast.success(
+          `Prescription SMS sent to patient! (${res.remaining ?? 0} SMS credits left)`
+        );
+      } else if (res.outOfBalance) {
+        toast.error(
+          res.error || "Out of SMS balance! Please contact platform admin to recharge."
+        );
+      } else {
+        toast.warning(res.error || "Could not send SMS.");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to send prescription SMS.");
+    } finally {
+      setIsSendingSms(false);
+    }
+  }
 
   async function handleShareSignedLink() {
     if (!data?.prescription?.id) return;
@@ -244,6 +270,21 @@ export function PrescriptionViewModal({
                       )}
                     </button>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={handleSendSms}
+                    disabled={isSendingSms}
+                    className="px-3.5 py-2 rounded-xl bg-[#EBF2FC] hover:bg-[#2A5CAA] text-[#2A5CAA] hover:text-white border border-[#2A5CAA]/20 font-bold text-xs flex items-center gap-1.5 transition shadow-2xs cursor-pointer disabled:opacity-50"
+                    title="Send short Digital Rx preview link to patient phone via SMS"
+                  >
+                    {isSendingSms ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <MessageSquare className="w-3.5 h-3.5" />
+                    )}
+                    <span>Send SMS</span>
+                  </button>
 
                   <button
                     type="button"

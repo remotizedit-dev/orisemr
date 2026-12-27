@@ -13,6 +13,7 @@ import {
   type SpecialtyKey,
 } from "@/lib/specialties";
 import { getSpecialtyPresetBundle } from "@/lib/specialty-presets";
+import { DoctorDegreesInput } from "@/components/ui/DoctorDegreesInput";
 import {
   CORE_ALWAYS_ON_MODULES,
   DEFAULT_ENABLED_MODULES,
@@ -54,6 +55,7 @@ export default function NewTenantPage() {
   });
   const [planName, setPlanName] = useState("Standard");
   const [priceBdt, setPriceBdt] = useState<number>(2000);
+  const [smsQuotaLimit, setSmsQuotaLimit] = useState<number>(50);
   const [hasEditedPlanFields, setHasEditedPlanFields] = useState(false);
 
   const [isDoctor, setIsDoctor] = useState(true);
@@ -773,21 +775,16 @@ export default function NewTenantPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
-                    Academic Degrees
+                    BMDC Registration Number
                   </label>
                   <input
                     type="text"
-                    name="adminDoctorDegrees"
-                    value={doctorDegrees}
-                    onChange={(e) => {
-                      setHasEditedDoctorFields(true);
-                      setDoctorDegrees(e.target.value);
-                    }}
-                    placeholder={currentSpecialtyDef.defaultDegrees}
+                    name="adminDoctorRegNo"
+                    placeholder="BMDC-A-12345"
                     className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none"
                   />
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
                     Specialty Designation
                   </label>
@@ -803,15 +800,19 @@ export default function NewTenantPage() {
                     className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none"
                   />
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
-                    BMDC Registration Number
+                    Degrees &amp; Qualifications (Multiple Lines)
                   </label>
-                  <input
-                    type="text"
-                    name="adminDoctorRegNo"
-                    placeholder="BMDC-A-12345"
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none"
+                  <DoctorDegreesInput
+                    name="adminDoctorDegrees"
+                    value={doctorDegrees}
+                    onChange={(nextVal) => {
+                      setHasEditedDoctorFields(true);
+                      setDoctorDegrees(nextVal);
+                    }}
+                    firstLinePlaceholder={currentSpecialtyDef.defaultDegrees}
+                    inputClassName="px-3.5 py-2 rounded-lg border border-[#E4E4E7] bg-white text-sm focus:outline-none focus:border-[#2A5CAA]"
                   />
                 </div>
               </>
@@ -828,7 +829,7 @@ export default function NewTenantPage() {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
                 Plan Name
@@ -872,6 +873,41 @@ export default function NewTenantPage() {
                 <option value="yearly">Yearly</option>
               </select>
             </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#2A5CAA] mb-1">
+                SMS Credit Limit (Counter)
+              </label>
+              <input
+                type="number"
+                name="smsQuotaLimit"
+                min={0}
+                value={smsQuotaLimit}
+                onChange={(e) =>
+                  setSmsQuotaLimit(Math.max(0, Number(e.target.value) || 0))
+                }
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#2A5CAA]/40 bg-white text-sm font-mono font-bold focus:outline-none focus:border-[#2A5CAA]"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-[11px] font-bold text-[#6B7280] mr-1">
+              Quick SMS Quota:
+            </span>
+            {[0, 50, 100, 250, 500, 1000].map((q) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => setSmsQuotaLimit(q)}
+                className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold border transition cursor-pointer ${
+                  smsQuotaLimit === q
+                    ? "bg-[#2A5CAA] text-white border-[#2A5CAA]"
+                    : "bg-white text-[#334155] border-[#E2E8F0] hover:border-[#2A5CAA]"
+                }`}
+              >
+                {q} SMS
+              </button>
+            ))}
           </div>
         </div>
 

@@ -1,6 +1,8 @@
 "use client";
 
 import { generateTempPassword } from "@/lib/temp-password";
+import { DoctorDegreesInput } from "@/components/ui/DoctorDegreesInput";
+import { normalizeDoctorDegreesText, parseDoctorDegreesLines } from "@/lib/doctor-degrees";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -212,7 +214,7 @@ export default function DoctorsClient({
         password: addPassword || undefined,
         doctorTitle: addTitle.trim(),
         doctorSpecialty: addSpecialty.trim(),
-        doctorDegrees: addDegrees.trim(),
+        doctorDegrees: normalizeDoctorDegreesText(addDegrees) || "",
         doctorRegNo: addRegNo.trim(),
         phone: addPhone.trim(),
         calendarColor: addColor,
@@ -239,7 +241,7 @@ export default function DoctorsClient({
         name: editName.trim(),
         doctorTitle: editTitle.trim(),
         doctorSpecialty: editSpecialty.trim(),
-        doctorDegrees: editDegrees.trim(),
+        doctorDegrees: normalizeDoctorDegreesText(editDegrees) || "",
         doctorRegNo: editRegNo.trim(),
         phone: editPhone.trim(),
         calendarColor: editColor,
@@ -462,11 +464,6 @@ export default function DoctorsClient({
                       <span className="text-sm font-extrabold text-[#1C1C1E] tracking-tight">
                         {doc.doctorTitle || "Dr."} {doc.name}
                       </span>
-                      {doc.doctorDegrees && (
-                        <span className="text-[11px] font-semibold text-[#2A5CAA] bg-[#E8EEF7] px-2 py-0.5 rounded-full">
-                          {doc.doctorDegrees}
-                        </span>
-                      )}
                       <span
                         className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${doc.status === "active"
                             ? "bg-[#30D158]/15 text-[#248A3D]"
@@ -476,6 +473,19 @@ export default function DoctorsClient({
                         {doc.status}
                       </span>
                     </div>
+
+                    {parseDoctorDegreesLines(doc.doctorDegrees).length > 0 && (
+                      <div className="space-y-0.5">
+                        {parseDoctorDegreesLines(doc.doctorDegrees).map((line, i) => (
+                          <p
+                            key={i}
+                            className="text-xs font-semibold text-[#2A5CAA] leading-snug"
+                          >
+                            {line}
+                          </p>
+                        ))}
+                      </div>
+                    )}
 
                     <p className="text-xs text-[#6B7280] font-medium">
                       {doc.doctorSpecialty || specDef.practitionerTitle}
@@ -641,14 +651,14 @@ export default function DoctorsClient({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
                     Specialty / Department:
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Orthodontics, Oral Surgery"
+                    placeholder={`e.g. ${specDef.practitionerTitle}`}
                     value={addSpecialty}
                     onChange={(e) => setAddSpecialty(e.target.value)}
                     className="w-full px-3 py-2 text-xs border border-[#E4E4E7] rounded-xl outline-none focus:border-[#2A5CAA]"
@@ -657,14 +667,12 @@ export default function DoctorsClient({
 
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
-                    Degrees / Qualifications:
+                    Degrees &amp; Qualifications (Multiple Lines):
                   </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. BDS, FCPS, MS"
+                  <DoctorDegreesInput
                     value={addDegrees}
-                    onChange={(e) => setAddDegrees(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-[#E4E4E7] rounded-xl outline-none focus:border-[#2A5CAA]"
+                    onChange={setAddDegrees}
+                    firstLinePlaceholder={specDef.defaultDegrees}
                   />
                 </div>
               </div>
@@ -795,7 +803,7 @@ export default function DoctorsClient({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
                     Specialty / Department:
@@ -810,13 +818,12 @@ export default function DoctorsClient({
 
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
-                    Degrees / Qualifications:
+                    Degrees &amp; Qualifications (Multiple Lines):
                   </label>
-                  <input
-                    type="text"
+                  <DoctorDegreesInput
                     value={editDegrees}
-                    onChange={(e) => setEditDegrees(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-[#E4E4E7] rounded-xl outline-none focus:border-[#2A5CAA]"
+                    onChange={setEditDegrees}
+                    firstLinePlaceholder={specDef.defaultDegrees}
                   />
                 </div>
               </div>

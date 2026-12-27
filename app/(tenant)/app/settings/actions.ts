@@ -1,6 +1,7 @@
 "use server";
 
 import { tempPasswordProblem } from "@/lib/temp-password";
+import { normalizeDoctorDegreesText } from "@/lib/doctor-degrees";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
@@ -380,7 +381,7 @@ export async function addDoctorAction(input: AddDoctorInput) {
           isDoctor: true,
           status: "active",
           doctorTitle: input.doctorTitle?.trim() || "Dr.",
-          doctorDegrees: input.doctorDegrees?.trim() || null,
+          doctorDegrees: normalizeDoctorDegreesText(input.doctorDegrees),
           doctorSpecialty: input.doctorSpecialty?.trim() || "Dental Surgeon",
           doctorRegNo: input.doctorRegNo?.trim() || null,
           phone: input.phone?.trim() || null,
@@ -420,7 +421,7 @@ export async function addDoctorAction(input: AddDoctorInput) {
       isDoctor: true,
       status: "active",
       doctorTitle: input.doctorTitle?.trim() || "Dr.",
-      doctorDegrees: input.doctorDegrees?.trim() || null,
+      doctorDegrees: normalizeDoctorDegreesText(input.doctorDegrees),
       doctorSpecialty: input.doctorSpecialty?.trim() || "Dental Surgeon",
       doctorRegNo: input.doctorRegNo?.trim() || null,
       phone: input.phone?.trim() || null,
@@ -463,7 +464,7 @@ export async function updateDoctorAction(input: UpdateDoctorInput) {
     .set({
       name: input.name.trim(),
       doctorTitle: input.doctorTitle?.trim() || "Dr.",
-      doctorDegrees: input.doctorDegrees?.trim() || null,
+      doctorDegrees: normalizeDoctorDegreesText(input.doctorDegrees),
       doctorSpecialty: input.doctorSpecialty?.trim() || "Dental Surgeon",
       doctorRegNo: input.doctorRegNo?.trim() || null,
       phone: input.phone?.trim() || null,

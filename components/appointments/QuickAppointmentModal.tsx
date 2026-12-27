@@ -308,6 +308,14 @@ export function QuickAppointmentModal({
         } else {
           toast.success(`Appointment #${res.appointmentCode} booked successfully!`);
         }
+        if ((res as any)?.smsResult?.outOfBalance) {
+          toast.warning(
+            (res as any).smsResult.error ||
+              "Out of SMS balance: Appointment confirmation SMS was not sent."
+          );
+        } else if ((res as any)?.smsResult?.sent) {
+          toast.info(`Appointment SMS sent (${(res as any).smsResult.remaining} SMS left)`);
+        }
         router.refresh();
         onClose();
       }

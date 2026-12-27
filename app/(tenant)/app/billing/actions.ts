@@ -9,6 +9,7 @@ import { generateRecordCode } from "@/lib/barcode/codes";
 import { canDoctorAccessPatient } from "@/lib/patient-privacy";
 import { logAudit } from "@/lib/audit";
 import { can } from "@/lib/permissions";
+import { sendInvoiceSms, type TenantSmsSendResult } from "@/lib/sms/service";
 
 export interface RecordPaymentInput {
   invoiceId: string;
@@ -169,12 +170,24 @@ export async function recordPaymentAction(input: RecordPaymentInput) {
     }
   });
 
+  const smsResult: TenantSmsSendResult = await sendInvoiceSms({
+    tenantId: tenant.id,
+    invoiceId: input.invoiceId,
+  }).catch(
+    (err): TenantSmsSendResult => ({
+      sent: false,
+      error: err?.message || "SMS dispatch failed",
+    })
+  );
+
   revalidatePath("/app/billing");
   revalidatePath("/app/billing/dues");
   if (cleanAppointmentId) {
     revalidatePath("/app/queue");
     revalidatePath("/app/appointments");
   }
+
+  return { success: true, smsResult };
 }
 
 export interface InvoiceItemInput {
@@ -497,13 +510,23 @@ export async function createInvoiceAction(input: CreateInvoiceInput) {
       });
     }
 
+    const smsResult: TenantSmsSendResult = await sendInvoiceSms({
+      tenantId: tenant.id,
+      invoiceId: createdInvoiceId.id,
+    }).catch(
+      (err): TenantSmsSendResult => ({
+        sent: false,
+        error: err?.message || "SMS dispatch failed",
+      })
+    );
+
     revalidatePath("/app/billing");
     revalidatePath("/app/billing/dues");
     if (cleanAppointmentId) {
       revalidatePath("/app/queue");
     }
 
-    return { success: true, invoiceId: createdInvoiceId.id };
+    return { success: true, invoiceId: createdInvoiceId.id, smsResult };
   } catch (error: any) {
     console.error("createInvoiceAction failed:", error);
     throw new Error(error?.message || "Failed to create invoice. Please check item details.");

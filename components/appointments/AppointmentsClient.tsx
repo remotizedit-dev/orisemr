@@ -20,6 +20,8 @@ import {
   Check,
   Armchair,
   ArrowRightLeft,
+  MessageSquare,
+  Loader2,
 } from "lucide-react";
 import { SwitchDoctorModal } from "@/components/patients/SwitchDoctorModal";
 import { formatBdt, formatDhakaTime, formatDoctorName } from "@/lib/utils";
@@ -27,6 +29,7 @@ import {
   updateAppointmentStatusAction,
   advanceAppointmentQueueAction,
 } from "@/app/(tenant)/app/appointments/actions";
+import { sendAppointmentSmsAction } from "@/app/(tenant)/app/sms-actions";
 import { toast } from "sonner";
 import PaginationControls from "@/components/ui/PaginationControls";
 
@@ -99,6 +102,27 @@ export default function AppointmentsClient({
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
+  const [sendingSmsAptId, setSendingSmsAptId] = useState<string | null>(null);
+
+  async function handleSendAppointmentSms(appointmentId: string) {
+    setSendingSmsAptId(appointmentId);
+    try {
+      const res = await sendAppointmentSmsAction(appointmentId);
+      if (res.sent) {
+        toast.success(`Appointment SMS sent! (${res.remaining ?? 0} SMS left)`);
+      } else if (res.outOfBalance) {
+        toast.error(
+          res.error || "Out of SMS balance! Please contact platform admin to recharge."
+        );
+      } else {
+        toast.warning(res.error || "Could not send appointment SMS.");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to send appointment SMS.");
+    } finally {
+      setSendingSmsAptId(null);
+    }
+  }
 
   function handleDateChange(newDate: string) {
     setSelectedDate(newDate);
@@ -161,8 +185,15 @@ export default function AppointmentsClient({
   ) {
     try {
       setIsUpdating(true);
-      await updateAppointmentStatusAction(appointmentId, newStatus, reason);
+      const updRes = await updateAppointmentStatusAction(appointmentId, newStatus, reason);
       toast.success(`Appointment marked as ${newStatus}`);
+      if (updRes?.smsResult?.outOfBalance) {
+        toast.warning(
+          updRes.smsResult.error || "Out of SMS balance: Confirmation SMS not sent."
+        );
+      } else if (updRes?.smsResult?.sent) {
+        toast.info(`Confirmation SMS sent (${updRes.smsResult.remaining} SMS left)`);
+      }
       router.refresh();
       setCancellingId(null);
       setCancelReason("");
@@ -550,14 +581,30 @@ export default function AppointmentsClient({
                   {apt.status !== "completed" &&
                     apt.queueStatus !== "done" &&
                     apt.status !== "cancelled" && (
-                      <button
-                        onClick={() => setCancellingId(apt.id)}
-                        disabled={isUpdating}
-                        className="p-2 rounded-xl hover:bg-[#FFEBEA] text-[#6B7280] hover:text-[#FF453A] transition cursor-pointer"
-                        title="Cancel Appointment"
-                      >
-                        <XCircle className="w-5 h-5" />
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleSendAppointmentSms(apt.id)}
+                          disabled={sendingSmsAptId === apt.id}
+                          className="px-2.5 py-2 rounded-xl bg-[#EBF2FC] hover:bg-[#2A5CAA] text-[#2A5CAA] hover:text-white text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer disabled:opacity-50"
+                          title="Send Appointment Confirmation SMS with short slip link"
+                        >
+                          {sendingSmsAptId === apt.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <MessageSquare className="w-3.5 h-3.5" />
+                          )}
+                          <span>SMS</span>
+                        </button>
+                        <button
+                          onClick={() => setCancellingId(apt.id)}
+                          disabled={isUpdating}
+                          className="p-2 rounded-xl hover:bg-[#FFEBEA] text-[#6B7280] hover:text-[#FF453A] transition cursor-pointer"
+                          title="Cancel Appointment"
+                        >
+                          <XCircle className="w-5 h-5" />
+                        </button>
+                      </>
                     )}
                 </div>
               </div>

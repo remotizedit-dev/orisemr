@@ -298,6 +298,14 @@ export default function NewAppointmentClient({
       } else {
         toast.success("Appointment successfully scheduled!");
       }
+      if ((res as any)?.smsResult?.outOfBalance) {
+        toast.warning(
+          (res as any).smsResult.error ||
+            "Out of SMS balance: Appointment confirmation SMS was not sent."
+        );
+      } else if ((res as any)?.smsResult?.sent) {
+        toast.info(`Appointment SMS sent (${(res as any).smsResult.remaining} SMS left)`);
+      }
       if (patientEmail.trim()) {
         toast.info(`Confirmation email sent to ${patientEmail.trim()}`);
       }

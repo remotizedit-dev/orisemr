@@ -10,6 +10,7 @@ import { canDoctorAccessPatient } from "@/lib/patient-privacy";
 import { can } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 import { deleteCache } from "@/lib/cache";
+import { sendPrescriptionSms, type TenantSmsSendResult } from "@/lib/sms/service";
 import {
   MEDICINE_FORM_OPTIONS,
   normalizeMedicineStrength,
@@ -384,11 +385,22 @@ export async function savePrescriptionAction(input: SavePrescriptionInput) {
       },
     });
 
+    let smsResult: TenantSmsSendResult | undefined;
+    if (!result.isRewrite) {
+      smsResult = await sendPrescriptionSms({
+        tenantId: tenant.id,
+        prescriptionId: result.prescriptionId,
+      }).catch((err) => ({
+        sent: false,
+        error: err?.message || "SMS dispatch failed",
+      }));
+    }
+
     revalidatePath("/app/queue");
     revalidatePath("/app/prescriptions");
     revalidatePath("/app/billing");
 
-    return result;
+    return { ...result, smsResult };
   } catch (error: any) {
     console.error("savePrescriptionAction failed:", error);
     throw new Error(error?.message || "Failed to save prescription. Please check input data.");

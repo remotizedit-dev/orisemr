@@ -18,6 +18,7 @@ import {
 import { z } from "zod";
 import { rateLimit } from "@/lib/cache";
 import { getClientIp } from "@/lib/security";
+import { sendAppointmentConfirmationSms } from "@/lib/sms/service";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -534,12 +535,23 @@ export async function submitPublicBooking(rawInput: SubmitPublicBookingInput) {
     }
 
     return {
+      appointmentId: apt.id,
       appointmentCode,
       isAutoConfirmed,
       patientCardNumber: finalAssignedCardNumber,
       // Patient name omitted to prevent leaking names via public confirmation screens
     };
   });
+
+  // Send SMS confirmation asynchronously in background (respects tenant SMS counter)
+  if (result.appointmentId) {
+    sendAppointmentConfirmationSms({
+      tenantId: input.tenantId,
+      appointmentId: result.appointmentId,
+    }).catch((err) => {
+      console.warn("Notice: public booking SMS not dispatched:", err);
+    });
+  }
 
   // Send email confirmation if an email is provided
   if (input.email) {

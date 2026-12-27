@@ -107,3 +107,49 @@ export const systemSettings = pgTable("system_settings", {
     .notNull(),
 });
 
+export const shortLinks = pgTable(
+  "short_links",
+  {
+    code: text("code").primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    targetType: text("target_type").notNull(), // "appointment" | "prescription" | "invoice"
+    targetId: uuid("target_id").notNull(),
+    clicks: integer("clicks").default(0).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("short_links_target_idx").on(table.targetType, table.targetId),
+    index("short_links_tenant_idx").on(table.tenantId),
+  ]
+);
+
+export const smsLogs = pgTable(
+  "sms_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    patientId: uuid("patient_id"),
+    category: text("category").notNull(), // "appointment" | "prescription" | "invoice" | "manual"
+    entityId: uuid("entity_id"),
+    recipientPhone: text("recipient_phone").notNull(),
+    message: text("message").notNull(),
+    shortUrl: text("short_url"),
+    status: text("status").notNull(), // "sent" | "failed" | "out_of_balance"
+    providerCode: integer("provider_code"),
+    providerMessage: text("provider_message"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("sms_logs_tenant_created_idx").on(table.tenantId, table.createdAt),
+  ]
+);
+

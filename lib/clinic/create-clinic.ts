@@ -1,4 +1,5 @@
 import { tempPasswordProblem } from "@/lib/temp-password";
+import { normalizeDoctorDegreesText } from "@/lib/doctor-degrees";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -23,6 +24,7 @@ export interface CreateClinicInput {
   enableChairManagement?: boolean;
   modulePackage?: ModulePackageKey | string;
   enabledModules?: Partial<Record<ModuleKey, boolean>>;
+  smsQuotaLimit?: number;
   phone?: string;
   email?: string;
   address?: string;
@@ -89,6 +91,9 @@ export async function createClinicWithMasterCatalog(input: CreateClinicInput) {
         specialty: resolvedSpecialty,
         enableToothChart: resolvedEnableToothChart,
         enableChairManagement: resolvedEnableChairManagement,
+        smsEnabled: true,
+        smsQuotaLimit: Math.max(0, Math.floor(input.smsQuotaLimit ?? 0)),
+        smsSentCount: 0,
         phone: input.phone?.trim() || null,
         email: input.email?.trim() || null,
         address: input.address?.trim() || null,
@@ -498,7 +503,7 @@ export async function createClinicWithMasterCatalog(input: CreateClinicInput) {
             isDoctor: input.adminIsDoctor ?? false,
             doctorTitle: input.adminDoctorTitle?.trim() || (input.adminIsDoctor ? "Dr." : null),
             doctorDegrees:
-              input.adminDoctorDegrees?.trim() ||
+              normalizeDoctorDegreesText(input.adminDoctorDegrees) ||
               (input.adminIsDoctor ? specialtyDef.defaultDegrees : null),
             doctorSpecialty:
               input.adminDoctorSpecialty?.trim() ||

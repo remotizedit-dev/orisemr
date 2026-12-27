@@ -14,11 +14,13 @@ import {
   AlertCircle,
   User,
   Trash2,
+  MessageSquare,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatBdt } from "@/lib/utils";
 import PaginationControls from "@/components/ui/PaginationControls";
 import { recordPaymentAction } from "@/app/(tenant)/app/billing/actions";
+import { sendInvoiceSmsAction } from "@/app/(tenant)/app/sms-actions";
 import { DeleteInvoiceModal } from "./DeleteInvoiceModal";
 
 export interface InvoiceRow {
@@ -59,6 +61,29 @@ export default function InvoicesListClient({
   const [currentPage, setCurrentPage] = useState<number>(1);
 
   const [deletingInvoice, setDeletingInvoice] = useState<InvoiceRow | null>(null);
+  const [sendingSmsInvId, setSendingSmsInvId] = useState<string | null>(null);
+
+  async function handleSendInvoiceSms(inv: InvoiceRow) {
+    setSendingSmsInvId(inv.id);
+    try {
+      const res = await sendInvoiceSmsAction(inv.id);
+      if (res.sent) {
+        toast.success(
+          `Invoice SMS sent for ${inv.code || "INV"}! (${res.remaining ?? 0} SMS left)`
+        );
+      } else if (res.outOfBalance) {
+        toast.error(
+          res.error || "Out of SMS balance! Please contact platform admin to recharge."
+        );
+      } else {
+        toast.warning(res.error || "Could not send invoice SMS.");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to send invoice SMS.");
+    } finally {
+      setSendingSmsInvId(null);
+    }
+  }
 
   // Take Payment Modal state
   const [paymentInvoice, setPaymentInvoice] = useState<InvoiceRow | null>(null);
@@ -100,7 +125,7 @@ export default function InvoicesListClient({
 
     try {
       setIsSubmittingPayment(true);
-      await recordPaymentAction({
+      const payRes = await recordPaymentAction({
         invoiceId: paymentInvoice.id,
         amountBdt: paymentAmount,
         method: paymentMethod,
@@ -111,6 +136,11 @@ export default function InvoicesListClient({
       toast.success(
         `Successfully collected ${formatBdt(paymentAmount)} payment for invoice ${paymentInvoice.code || "INV"}!`
       );
+      if (payRes?.smsResult?.outOfBalance) {
+        toast.warning(payRes.smsResult.error || "Out of SMS balance: SMS receipt not sent.");
+      } else if (payRes?.smsResult?.sent) {
+        toast.info(`SMS receipt sent (${payRes.smsResult.remaining} SMS left)`);
+      }
       closePaymentModal();
       router.refresh();
     } catch (err: any) {
@@ -365,6 +395,21 @@ export default function InvoicesListClient({
                               <span>Take Payment</span>
                             </button>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => handleSendInvoiceSms(inv)}
+                            disabled={sendingSmsInvId === inv.id}
+                            className="px-2.5 py-1.5 rounded-xl bg-[#EBF2FC] hover:bg-[#2A5CAA] text-[#2A5CAA] hover:text-white text-xs font-bold inline-flex items-center gap-1 transition shadow-2xs cursor-pointer disabled:opacity-50"
+                            title="Send short Invoice / Receipt preview link to patient via SMS"
+                          >
+                            {sendingSmsInvId === inv.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <MessageSquare className="w-3.5 h-3.5" />
+                            )}
+                            <span>SMS</span>
+                          </button>
+
                           <Link
                             href={`/print/invoice/${inv.id}`}
                             prefetch={false}

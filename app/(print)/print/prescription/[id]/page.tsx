@@ -5,6 +5,7 @@ import * as schema from "@/db/schema";
 import { BarcodeSvg } from "@/components/barcode/BarcodeSvg";
 import { AutoPrintTrigger } from "@/components/print/AutoPrintTrigger";
 import { formatDhakaDate } from "@/lib/utils";
+import { parseDoctorDegreesLines } from "@/lib/doctor-degrees";
 import { getFileUrl } from "@/lib/s3";
 import { getSession } from "@/lib/session";
 import { verifySignedPrintUrl } from "@/lib/signed-urls";
@@ -104,7 +105,11 @@ export default async function PrintPrescriptionPage({ params, searchParams }: Pr
             <h2 className="text-base font-bold">
               {doctor?.doctorTitle} {doctor?.name}
             </h2>
-            <p className="text-xs">{doctor?.doctorDegrees}</p>
+            {parseDoctorDegreesLines(doctor?.doctorDegrees).map((line, idx) => (
+              <p key={idx} className="text-xs leading-snug">
+                {line}
+              </p>
+            ))}
             <p className="text-xs">{doctor?.doctorSpecialty}</p>
             <p className="text-xs font-mono font-semibold">
               Reg No: {doctor?.doctorRegNo || "BMDC Reg"}

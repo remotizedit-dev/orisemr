@@ -22,6 +22,10 @@ import {
 import { formatDhakaDate, formatDoctorName } from "@/lib/utils";
 import { checkInPatientAction } from "@/app/(tenant)/app/queue/actions";
 import { getOrSetCache, deleteCache } from "@/lib/cache";
+import {
+  sendAppointmentConfirmationSms,
+  type TenantSmsSendResult,
+} from "@/lib/sms/service";
 
 export interface GetStaffSlotsInput {
   dateStr: string; // YYYY-MM-DD
@@ -604,6 +608,17 @@ export async function createStaffAppointmentAction(input: CreateStaffAppointment
     });
   }
 
+  // Dispatch short Appointment Confirmation SMS (enforcing tenant SMS counter / balance)
+  const smsResult: TenantSmsSendResult = await sendAppointmentConfirmationSms({
+    tenantId: tenant.id,
+    appointmentId: newAppointmentId,
+  }).catch(
+    (err): TenantSmsSendResult => ({
+      sent: false,
+      error: err?.message || "SMS dispatch failed",
+    })
+  );
+
   // Fast targeted revalidation: only revalidate active appointments list and today's queue if affected
   revalidatePath("/app/appointments");
   if (input.dateStr === todayDhakaStr) {
@@ -618,6 +633,7 @@ export async function createStaffAppointmentAction(input: CreateStaffAppointment
     appointmentCode,
     serialNo: assignedSerial,
     serialCode: assignedSerialCode,
+    smsResult,
   };
 }
 
@@ -680,7 +696,18 @@ export async function updateAppointmentStatusAction(
     }
   });
 
+  let smsResult: TenantSmsSendResult | undefined;
   if (newStatus === "confirmed") {
+    smsResult = await sendAppointmentConfirmationSms({
+      tenantId: tenant.id,
+      appointmentId,
+    }).catch(
+      (err): TenantSmsSendResult => ({
+        sent: false,
+        error: err?.message || "SMS dispatch failed",
+      })
+    );
+
     try {
       const [apt] = await db
         .select({
@@ -731,7 +758,7 @@ export async function updateAppointmentStatusAction(
 
   revalidatePath("/app/appointments");
   revalidatePath("/app/queue");
-  return { success: true };
+  return { success: true, smsResult };
 }
 
 export async function advanceAppointmentQueueAction(

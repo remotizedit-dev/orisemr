@@ -13,6 +13,7 @@ import { FirstLoginPasswordModal } from "@/components/auth/FirstLoginPasswordMod
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { SupportModal } from "@/components/support/SupportModal";
 import { getFileUrl } from "@/lib/s3";
+import { MessageSquare } from "lucide-react";
 import type { Metadata } from "next";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -117,6 +118,33 @@ export default async function TenantAppLayout({
               />
             )}
             <NotificationBell />
+            {tenant.smsEnabled && tenant.smsQuotaLimit > 0 && (
+              <span
+                className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono font-extrabold border ${
+                  tenant.smsSentCount >= tenant.smsQuotaLimit
+                    ? "bg-[#FFEBEA] text-[#DC2626] border-[#FCA5A5]"
+                    : "bg-[#F8FAFC] text-[#1E293B] border-[#E2E8F0]"
+                }`}
+                title={
+                  tenant.smsSentCount >= tenant.smsQuotaLimit
+                    ? `Out of SMS balance (${tenant.smsSentCount}/${tenant.smsQuotaLimit} used). Contact platform admin to recharge.`
+                    : `Remaining SMS credits: ${Math.max(
+                        0,
+                        tenant.smsQuotaLimit - tenant.smsSentCount
+                      )} of ${tenant.smsQuotaLimit}`
+                }
+              >
+                <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {tenant.smsSentCount >= tenant.smsQuotaLimit
+                    ? `SMS: Out of Balance (0/${tenant.smsQuotaLimit})`
+                    : `SMS: ${Math.max(
+                        0,
+                        tenant.smsQuotaLimit - tenant.smsSentCount
+                      )}/${tenant.smsQuotaLimit}`}
+                </span>
+              </span>
+            )}
             {enabledModules.public_booking && enabledModules.appointments && (
               <Link
                 href={`/book/${tenant.slug}`}

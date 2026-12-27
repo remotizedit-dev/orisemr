@@ -7,6 +7,8 @@ import {
   Building2,
   Edit3,
   ExternalLink,
+  Eye,
+  EyeOff,
   KeyRound,
   Loader2,
   Stethoscope,
@@ -16,6 +18,7 @@ import {
 } from "lucide-react";
 import { updateTenantDetailsAction } from "@/app/(platform)/platform/tenants/actions";
 import { SPECIALTIES, getSpecialtyDefinition } from "@/lib/specialties";
+import { DoctorDegreesInput } from "@/components/ui/DoctorDegreesInput";
 
 interface EditTenantModalProps {
   tenant: {
@@ -36,6 +39,7 @@ interface EditTenantModalProps {
     role: string;
     isDoctor?: boolean | null;
     doctorTitle?: string | null;
+    doctorDegrees?: string | null;
     doctorSpecialty?: string | null;
     doctorRegNo?: string | null;
   } | null;
@@ -63,9 +67,11 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
   const [adminEmail, setAdminEmail] = useState(adminUser?.email || "");
   const [adminIsDoctor, setAdminIsDoctor] = useState(Boolean(adminUser?.isDoctor));
   const [adminDoctorTitle, setAdminDoctorTitle] = useState(adminUser?.doctorTitle || "Dr.");
+  const [adminDoctorDegrees, setAdminDoctorDegrees] = useState(adminUser?.doctorDegrees || "");
   const [adminDoctorSpecialty, setAdminDoctorSpecialty] = useState(adminUser?.doctorSpecialty || "");
   const [adminDoctorRegNo, setAdminDoctorRegNo] = useState(adminUser?.doctorRegNo || "");
   const [newPassword, setNewPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
   const handleOpen = () => {
     setName(tenant.name);
@@ -82,9 +88,11 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
     setAdminEmail(adminUser?.email || "");
     setAdminIsDoctor(Boolean(adminUser?.isDoctor));
     setAdminDoctorTitle(adminUser?.doctorTitle || "Dr.");
+    setAdminDoctorDegrees(adminUser?.doctorDegrees || "");
     setAdminDoctorSpecialty(adminUser?.doctorSpecialty || "");
     setAdminDoctorRegNo(adminUser?.doctorRegNo || "");
     setNewPassword("");
+    setShowNewPassword(false);
     setIsOpen(true);
   };
 
@@ -129,6 +137,7 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
         adminEmail: adminEmail.trim() || null,
         adminIsDoctor,
         adminDoctorTitle: adminDoctorTitle.trim() || null,
+        adminDoctorDegrees: adminDoctorDegrees.trim() || null,
         adminDoctorSpecialty: adminDoctorSpecialty.trim() || null,
         adminDoctorRegNo: adminDoctorRegNo.trim() || null,
         newPassword: newPassword.trim() || null,
@@ -439,8 +448,19 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
                             type="text"
                             value={adminDoctorSpecialty}
                             onChange={(e) => setAdminDoctorSpecialty(e.target.value)}
-                            placeholder="e.g. Orthodontics, Dental Surgeon"
+                            placeholder={`e.g. ${getSpecialtyDefinition(specialty).practitionerTitle}`}
                             className="w-full px-3 py-2 rounded-xl border border-[#E4E4E7] bg-white text-xs focus:outline-none focus:border-[#2A5CAA]"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
+                            Degrees &amp; Qualifications (Multiple Lines)
+                          </label>
+                          <DoctorDegreesInput
+                            value={adminDoctorDegrees}
+                            onChange={setAdminDoctorDegrees}
+                            firstLinePlaceholder={getSpecialtyDefinition(specialty).defaultDegrees}
                           />
                         </div>
                       </>
@@ -451,13 +471,28 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
                         <KeyRound className="w-3.5 h-3.5 text-[#6B7280]" />
                         <span>Reset Admin Password (Optional)</span>
                       </label>
-                      <input
-                        type="password"
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Leave blank to keep unchanged (min 8 chars to change)"
-                        className="w-full px-3 py-2 rounded-xl border border-[#E4E4E7] bg-white text-xs focus:outline-none focus:border-[#2A5CAA]"
-                      />
+                      <div className="relative">
+                        <input
+                          type={showNewPassword ? "text" : "password"}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          autoComplete="new-password"
+                          placeholder="Leave blank to keep unchanged (min 8 chars to change)"
+                          className="w-full pl-3 pr-9 py-2 rounded-xl border border-[#E4E4E7] bg-white text-xs font-mono focus:outline-none focus:border-[#2A5CAA]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword((prev) => !prev)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#1C1C1E] p-1 cursor-pointer"
+                          title={showNewPassword ? "Hide password" : "Show password"}
+                        >
+                          {showNewPassword ? (
+                            <EyeOff className="w-3.5 h-3.5" />
+                          ) : (
+                            <Eye className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

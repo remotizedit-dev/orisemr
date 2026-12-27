@@ -48,6 +48,18 @@ const envSchema = z.object({
   SMTP_FROM_NAME: z.string().default("Oris EMR"),
   SUPPORT_EMAIL: z.string().email().default("support@orisemr.com"),
 
+  // BulkSMSBD Transactional SMS Portal (Optional in dev)
+  BULKSMSBD_API_KEY: z.string().optional().default(""),
+  BULKSMSBD_SENDER_ID: z.string().optional().default("8809617645778"),
+  BULKSMSBD_API_URL: z
+    .string()
+    .optional()
+    .default("http://bulksmsbd.net/api/smsapi"),
+  BULKSMSBD_BALANCE_URL: z
+    .string()
+    .optional()
+    .default("http://bulksmsbd.net/api/getBalanceApi"),
+
   // Cron Secret
   CRON_SECRET: z.string().default("cron_secret_dev_fallback"), // dev only, rejected in production below
 
@@ -89,6 +101,10 @@ export const env = envSchema.parse({
   SMTP_PASSWORD: process.env.SMTP_PASSWORD || process.env.SMTP_PASS || "",
   SMTP_FROM_EMAIL: process.env.SMTP_FROM_EMAIL,
   SMTP_FROM_NAME: process.env.SMTP_FROM_NAME,
+  BULKSMSBD_API_KEY: process.env.BULKSMSBD_API_KEY,
+  BULKSMSBD_SENDER_ID: process.env.BULKSMSBD_SENDER_ID,
+  BULKSMSBD_API_URL: process.env.BULKSMSBD_API_URL,
+  BULKSMSBD_BALANCE_URL: process.env.BULKSMSBD_BALANCE_URL,
   CRON_SECRET: process.env.CRON_SECRET,
   REDIS_URL: process.env.REDIS_URL,
   UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,

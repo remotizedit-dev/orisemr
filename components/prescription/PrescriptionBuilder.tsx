@@ -12,12 +12,14 @@ import { BarcodeSvg } from "@/components/barcode/BarcodeSvg";
 import { checkMedicineAllergy, type AllergyCheckResult } from "@/lib/clinical-flags";
 import { getSpecialtyDefinition } from "@/lib/specialties";
 import { getSpecialtyPresetBundle } from "@/lib/specialty-presets";
+import { parseDoctorDegreesLines } from "@/lib/doctor-degrees";
 import { getDhakaTodayStr, addDhakaDays, addDhakaMonths, formatDhakaDate } from "@/lib/utils";
 import {
   savePrescriptionAction,
   getPatientClinicalHistoryAction,
   quickCreateMedicineOnRxAction,
 } from "@/app/(tenant)/app/prescriptions/actions";
+import { sendPrescriptionSmsAction } from "@/app/(tenant)/app/sms-actions";
 import {
   COMMON_MEDICINE_STRENGTHS,
   MEDICINE_FORM_OPTIONS,
@@ -42,6 +44,7 @@ import {
   ExternalLink,
   FileText,
   Loader2,
+  MessageSquare,
   Phone,
   Pill,
   Plus,
@@ -322,7 +325,54 @@ export function PrescriptionBuilder({
   const [savedPrescription, setSavedPrescription] = useState<{
     id: string;
     rxCode: string;
+    smsSent?: boolean;
+    smsOutOfBalance?: boolean;
+    smsMessage?: string;
   } | null>(null);
+  const [isResendingRxSms, setIsResendingRxSms] = useState(false);
+
+  const handleSendSavedRxSms = async () => {
+    if (!savedPrescription) return;
+    setIsResendingRxSms(true);
+    try {
+      const res = await sendPrescriptionSmsAction(savedPrescription.id);
+      if (res.sent) {
+        toast.success(
+          `Prescription SMS sent to patient! (${res.remaining ?? 0} SMS left)`
+        );
+        setSavedPrescription((prev) =>
+          prev
+            ? {
+                ...prev,
+                smsSent: true,
+                smsOutOfBalance: false,
+                smsMessage: `SMS delivered (${res.remaining ?? 0} SMS credits left)`,
+              }
+            : prev
+        );
+      } else if (res.outOfBalance) {
+        toast.error(
+          res.error || "Out of SMS balance! Please contact platform admin to recharge."
+        );
+        setSavedPrescription((prev) =>
+          prev
+            ? {
+                ...prev,
+                smsSent: false,
+                smsOutOfBalance: true,
+                smsMessage: res.error || "Out of SMS balance",
+              }
+            : prev
+        );
+      } else {
+        toast.warning(res.error || "Could not send prescription SMS.");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to send prescription SMS.");
+    } finally {
+      setIsResendingRxSms(false);
+    }
+  };
 
   // Allergy block modal state
   const [blockingItem, setBlockingItem] = useState<{
@@ -613,7 +663,27 @@ export function PrescriptionBuilder({
           ? `Prescription ${res.rxCode} updated successfully!`
           : `Prescription ${res.rxCode} saved successfully!`
       );
-      setSavedPrescription({ id: res.prescriptionId, rxCode: res.rxCode });
+      if (res.smsResult?.outOfBalance) {
+        toast.warning(
+          res.smsResult.error ||
+            "Out of SMS balance: Digital Rx SMS could not be sent to patient."
+        );
+      } else if (res.smsResult?.sent) {
+        toast.info(
+          `Digital Rx SMS sent to patient (${res.smsResult.remaining} SMS left)`
+        );
+      }
+      setSavedPrescription({
+        id: res.prescriptionId,
+        rxCode: res.rxCode,
+        smsSent: Boolean(res.smsResult?.sent),
+        smsOutOfBalance: Boolean(res.smsResult?.outOfBalance),
+        smsMessage: res.smsResult?.sent
+          ? `Short Rx link sent via SMS (${res.smsResult.remaining ?? 0} credits left)`
+          : res.smsResult?.outOfBalance
+          ? res.smsResult.error
+          : undefined,
+      });
     } catch (e: any) {
       toast.error(e?.message || "Failed to save prescription");
     } finally {
@@ -1101,7 +1171,11 @@ export function PrescriptionBuilder({
                 <h2 className="text-base sm:text-lg font-bold text-gray-950">
                   {doctor.doctorTitle} {doctor.name}
                 </h2>
-                <p className="text-xs text-gray-700">{doctor.doctorDegrees}</p>
+                {parseDoctorDegreesLines(doctor.doctorDegrees).map((line, idx) => (
+                  <p key={idx} className="text-xs text-gray-700 leading-snug">
+                    {line}
+                  </p>
+                ))}
                 <p className="text-xs text-gray-700">{doctor.doctorSpecialty}</p>
                 <p className="text-xs font-mono font-bold text-gray-900 mt-0.5">
                   Reg No: {doctor.doctorRegNo}
@@ -1947,6 +2021,17 @@ export function PrescriptionBuilder({
                 </span>{" "}
                 for <strong>{patient.name}</strong> has been saved.
               </p>
+              {savedPrescription.smsMessage && (
+                <p
+                  className={`text-xs font-bold px-3 py-1.5 rounded-xl inline-block ${
+                    savedPrescription.smsOutOfBalance
+                      ? "bg-[#FFEBEA] text-[#DC2626] border border-[#FCA5A5]"
+                      : "bg-[#E8F8EE] text-[#248A3D]"
+                  }`}
+                >
+                  {savedPrescription.smsMessage}
+                </p>
+              )}
             </div>
 
             <div className="space-y-3 pt-1">
@@ -1981,6 +2066,26 @@ export function PrescriptionBuilder({
                 <Printer className="w-4.5 h-4.5" />
                 <span>Open &amp; Print Prescription ↗</span>
               </Link>
+
+              {patient.phone && (
+                <button
+                  type="button"
+                  onClick={handleSendSavedRxSms}
+                  disabled={isResendingRxSms}
+                  className="w-full py-3 px-4 rounded-xl bg-[#EBF2FC] hover:bg-[#2A5CAA] text-[#2A5CAA] hover:text-white border border-[#2A5CAA]/25 font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+                >
+                  {isResendingRxSms ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <MessageSquare className="w-4 h-4" />
+                  )}
+                  <span>
+                    {savedPrescription.smsSent
+                      ? "Resend Short Rx Link via SMS"
+                      : "Send Short Rx Link via SMS"}
+                  </span>
+                </button>
+              )}
 
               {showQueue ? (
                 <Link

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { formatBdt } from "@/lib/utils";
@@ -16,7 +16,9 @@ import {
 import { TenantStatusToggle } from "@/components/platform/TenantStatusToggle";
 import { EditTenantModal } from "@/components/platform/EditTenantModal";
 import { TenantModulesCard } from "@/components/platform/TenantModulesCard";
+import { TenantSmsQuotaCard } from "@/components/platform/TenantSmsQuotaCard";
 import { resolveEnabledModules } from "@/lib/modules";
+import { getBulkSmsBdMasterBalance } from "@/lib/sms/bulksmsbd";
 
 export default async function TenantDetailPage({
   params,
@@ -48,10 +50,26 @@ export default async function TenantDetailPage({
 
   const primaryAdmin = staff.find((u) => u.role === "TENANT_ADMIN") || staff[0] || null;
 
-  const features = await db
-    .select()
-    .from(schema.tenantFeatures)
-    .where(eq(schema.tenantFeatures.tenantId, id));
+  const [features, smsMasterBalance, recentSmsLogs] = await Promise.all([
+    db
+      .select()
+      .from(schema.tenantFeatures)
+      .where(eq(schema.tenantFeatures.tenantId, id)),
+    getBulkSmsBdMasterBalance(),
+    db
+      .select({
+        id: schema.smsLogs.id,
+        category: schema.smsLogs.category,
+        recipientPhone: schema.smsLogs.recipientPhone,
+        status: schema.smsLogs.status,
+        providerMessage: schema.smsLogs.providerMessage,
+        createdAt: schema.smsLogs.createdAt,
+      })
+      .from(schema.smsLogs)
+      .where(eq(schema.smsLogs.tenantId, id))
+      .orderBy(desc(schema.smsLogs.createdAt))
+      .limit(6),
+  ]);
 
   const enabledModules = resolveEnabledModules(features);
   const specDef = getSpecialtyDefinition(tenant.specialty);
@@ -270,6 +288,17 @@ export default async function TenantDetailPage({
               <p className="text-xs text-[#6B7280]">No active subscription.</p>
             )}
           </div>
+
+          {/* Interactive Per-Tenant SMS Counter & Recharge Manager */}
+          <TenantSmsQuotaCard
+            tenantId={tenant.id}
+            initialSmsEnabled={tenant.smsEnabled}
+            initialQuotaLimit={tenant.smsQuotaLimit}
+            initialSentCount={tenant.smsSentCount}
+            gatewayMasterBalanceBdt={smsMasterBalance.balanceBdt}
+            gatewayError={smsMasterBalance.error}
+            recentLogs={recentSmsLogs}
+          />
 
           {/* Interactive EMR Modules & Package Manager */}
           <TenantModulesCard

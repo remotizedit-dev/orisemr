@@ -339,7 +339,7 @@ export default function NewInvoiceClient({
 
     try {
       setIsPayingDue(true);
-      await recordPaymentAction({
+      const payRes = await recordPaymentAction({
         invoiceId: dueModalInvoice.id,
         amountBdt: duePayAmount,
         method: duePayMethod,
@@ -348,6 +348,11 @@ export default function NewInvoiceClient({
       });
 
       toast.success(`Recorded payment of ${formatBdt(duePayAmount)} for ${dueModalInvoice.invoiceCode}`);
+      if (payRes?.smsResult?.outOfBalance) {
+        toast.warning(payRes.smsResult.error || "Out of SMS balance: SMS receipt not sent.");
+      } else if (payRes?.smsResult?.sent) {
+        toast.info(`SMS receipt sent (${payRes.smsResult.remaining} SMS left)`);
+      }
       setDueModalInvoice(null);
       setDuePayAmount(0);
       setDuePayRef("");
@@ -415,6 +420,11 @@ export default function NewInvoiceClient({
       });
 
       toast.success("Invoice generated successfully!");
+      if (res?.smsResult?.outOfBalance) {
+        toast.warning(res.smsResult.error || "Out of SMS balance: Invoice SMS not sent.");
+      } else if (res?.smsResult?.sent) {
+        toast.info(`Invoice SMS sent to patient (${res.smsResult.remaining} SMS left)`);
+      }
       setSavedInvoice({
         id: res.invoiceId,
         totalBdt,

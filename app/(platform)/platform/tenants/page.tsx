@@ -15,6 +15,9 @@ export default async function TenantsListPage() {
       shortCode: schema.tenants.shortCode,
       specialty: schema.tenants.specialty,
       enableToothChart: schema.tenants.enableToothChart,
+      smsEnabled: schema.tenants.smsEnabled,
+      smsQuotaLimit: schema.tenants.smsQuotaLimit,
+      smsSentCount: schema.tenants.smsSentCount,
       status: schema.tenants.status,
       phone: schema.tenants.phone,
       email: schema.tenants.email,
@@ -62,6 +65,7 @@ export default async function TenantsListPage() {
                 <th className="py-3 px-4">Short Code</th>
                 <th className="py-3 px-4">Public URL</th>
                 <th className="py-3 px-4">Subscription Plan</th>
+                <th className="py-3 px-4">SMS Counter</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
@@ -69,7 +73,7 @@ export default async function TenantsListPage() {
             <tbody className="divide-y divide-[#E4E4E7]">
               {tenants.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-sm text-[#6B7280]">
+                  <td colSpan={8} className="py-8 text-center text-sm text-[#6B7280]">
                     No clinics found.
                   </td>
                 </tr>
@@ -114,6 +118,21 @@ export default async function TenantsListPage() {
                         <div className="text-[11px] text-[#6B7280] uppercase font-bold">
                           {t.subStatus || "Active"}
                         </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        {!t.smsEnabled ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 uppercase">
+                            SMS Off
+                          </span>
+                        ) : t.smsSentCount >= t.smsQuotaLimit ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FFEBEA] text-[#FF453A] font-mono">
+                            Out ({t.smsSentCount}/{t.smsQuotaLimit})
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#E8F8EE] text-[#248A3D] font-mono">
+                            {t.smsQuotaLimit - t.smsSentCount}/{t.smsQuotaLimit} left
+                          </span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         <span

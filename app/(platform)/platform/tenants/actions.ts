@@ -16,10 +16,14 @@ import {
 } from "@/lib/modules";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { and, eq, ne } from "drizzle-orm";
-import { hashPassword } from "better-auth/crypto";
+import { and, eq, ne, sql } from "drizzle-orm";
+import {
+  ensureCredentialAccountIntegrity,
+  upsertCredentialPassword,
+} from "@/lib/better-auth-account";
 import { deleteCachePattern } from "@/lib/cache";
 import { logAudit } from "@/lib/audit";
+import { normalizeDoctorDegreesText } from "@/lib/doctor-degrees";
 
 export async function createClinicAction(formData: FormData): Promise<{
   success?: boolean;
@@ -57,13 +61,16 @@ export async function createClinicAction(formData: FormData): Promise<{
   const adminPassword = (formData.get("adminPassword") as string || "").trim();
   const adminIsDoctor = formData.get("adminIsDoctor") === "on";
   const adminDoctorTitle = (formData.get("adminDoctorTitle") as string || "").trim() || undefined;
-  const adminDoctorDegrees = (formData.get("adminDoctorDegrees") as string || "").trim() || undefined;
+  const adminDoctorDegrees =
+    normalizeDoctorDegreesText(formData.get("adminDoctorDegrees") as string) || undefined;
   const adminDoctorSpecialty = (formData.get("adminDoctorSpecialty") as string || "").trim() || undefined;
   const adminDoctorRegNo = (formData.get("adminDoctorRegNo") as string || "").trim() || undefined;
 
   const planName = (formData.get("planName") as string || "").trim() || "Standard";
   const priceBdt = parseInt(formData.get("priceBdt") as string, 10) || 2000;
   const billingCycle = (formData.get("billingCycle") as "monthly" | "yearly") || "monthly";
+  const smsQuotaLimitRaw = parseInt(formData.get("smsQuotaLimit") as string, 10);
+  const smsQuotaLimit = Number.isFinite(smsQuotaLimitRaw) && smsQuotaLimitRaw >= 0 ? smsQuotaLimitRaw : 0;
 
   // Validate required inputs
   if (!name) {
@@ -143,6 +150,7 @@ export async function createClinicAction(formData: FormData): Promise<{
       planName,
       priceBdt,
       billingCycle,
+      smsQuotaLimit,
     });
 
     await logAudit({
@@ -159,6 +167,7 @@ export async function createClinicAction(formData: FormData): Promise<{
         enableToothChart: result.tenant.enableToothChart,
         modulePackage: modulePackage || "full_emr",
         enabledModules: parsedEnabledModules,
+        smsQuotaLimit,
         phone,
         email,
         address,
@@ -278,6 +287,7 @@ export interface UpdateTenantDetailsInput {
   adminEmail?: string | null;
   adminIsDoctor?: boolean;
   adminDoctorTitle?: string | null;
+  adminDoctorDegrees?: string | null;
   adminDoctorSpecialty?: string | null;
   adminDoctorRegNo?: string | null;
   newPassword?: string | null;
@@ -427,6 +437,10 @@ export async function updateTenantDetailsAction(input: UpdateTenantDetailsInput)
         const isDoctor =
           input.adminIsDoctor !== undefined ? input.adminIsDoctor : targetAdminUser.isDoctor;
         const doctorTitle = (input.adminDoctorTitle || "").trim() || (isDoctor ? "Dr." : null);
+        const doctorDegrees =
+          input.adminDoctorDegrees !== undefined
+            ? normalizeDoctorDegreesText(input.adminDoctorDegrees)
+            : targetAdminUser.doctorDegrees;
         const doctorSpecialty = (input.adminDoctorSpecialty || "").trim() || null;
         const doctorRegNo = (input.adminDoctorRegNo || "").trim() || null;
 
@@ -437,58 +451,33 @@ export async function updateTenantDetailsAction(input: UpdateTenantDetailsInput)
             email: cleanAdminEmail || targetAdminUser.email,
             isDoctor,
             doctorTitle,
+            doctorDegrees,
             doctorSpecialty,
             doctorRegNo,
             updatedAt: now,
           })
           .where(eq(schema.users.id, targetAdminUser.id));
 
-        // C. Update password in accounts table if new password specified
+        // C. Update password in accounts table if new password specified.
+        // Better Auth strictly requires `accountId === user.id` for `providerId === "credential"`
+        // (never the email address). Also revoke stale sessions when password is reset.
         if (input.newPassword && input.newPassword.trim().length >= 8) {
-          const hashedPassword = await hashPassword(input.newPassword.trim());
-
-          const [existingAccount] = await tx
-            .select()
-            .from(schema.accounts)
-            .where(eq(schema.accounts.userId, targetAdminUser.id))
-            .limit(1);
-
-          if (existingAccount) {
-            await tx
-              .update(schema.accounts)
-              .set({
-                password: hashedPassword,
-                accountId: cleanAdminEmail || existingAccount.accountId,
-                updatedAt: now,
-              })
-              .where(eq(schema.accounts.id, existingAccount.id));
-          } else {
-            await tx.insert(schema.accounts).values({
-              id: crypto.randomUUID(),
-              userId: targetAdminUser.id,
-              accountId: cleanAdminEmail || targetAdminUser.id,
-              providerId: "credential",
-              password: hashedPassword,
-            });
-          }
-        } else if (cleanAdminEmail && cleanAdminEmail !== targetAdminUser.email) {
-          // Keep accountId in sync with new email
+          await upsertCredentialPassword(
+            tx,
+            targetAdminUser.id,
+            input.newPassword.trim(),
+            now
+          );
           await tx
-            .update(schema.accounts)
-            .set({
-              accountId: cleanAdminEmail,
-              updatedAt: now,
-            })
-            .where(
-              and(
-                eq(schema.accounts.userId, targetAdminUser.id),
-                eq(schema.accounts.providerId, "credential")
-              )
-            );
+            .delete(schema.sessions)
+            .where(eq(schema.sessions.userId, targetAdminUser.id));
+        } else {
+          await ensureCredentialAccountIntegrity(tx, targetAdminUser.id, now);
         }
       }
     });
 
+    invalidateTenantSessions(tenant.id);
     invalidateSession();
 
     await logAudit({
@@ -621,6 +610,156 @@ export async function updateTenantModulesAction(
     return {
       success: false,
       error: err?.message || "Failed to update clinic modules.",
+    };
+  }
+}
+
+export async function updateTenantSmsQuotaAction(input: {
+  tenantId: string;
+  smsEnabled: boolean;
+  smsQuotaLimit: number;
+  resetUsedCounter?: boolean;
+}): Promise<{
+  success: boolean;
+  smsEnabled?: boolean;
+  smsQuotaLimit?: number;
+  smsSentCount?: number;
+  error?: string;
+}> {
+  const session = await requireSuperAdmin();
+  const cleanLimit = Math.max(0, Math.floor(Number(input.smsQuotaLimit) || 0));
+
+  try {
+    const [existing] = await db
+      .select({
+        id: schema.tenants.id,
+        smsEnabled: schema.tenants.smsEnabled,
+        smsQuotaLimit: schema.tenants.smsQuotaLimit,
+        smsSentCount: schema.tenants.smsSentCount,
+      })
+      .from(schema.tenants)
+      .where(eq(schema.tenants.id, input.tenantId))
+      .limit(1);
+
+    if (!existing) {
+      return { success: false, error: "Clinic chamber not found." };
+    }
+
+    const [updated] = await db
+      .update(schema.tenants)
+      .set({
+        smsEnabled: Boolean(input.smsEnabled),
+        smsQuotaLimit: cleanLimit,
+        ...(input.resetUsedCounter ? { smsSentCount: 0 } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.tenants.id, input.tenantId))
+      .returning({
+        smsEnabled: schema.tenants.smsEnabled,
+        smsQuotaLimit: schema.tenants.smsQuotaLimit,
+        smsSentCount: schema.tenants.smsSentCount,
+      });
+
+    invalidateTenantSessions(input.tenantId);
+    invalidateSession();
+
+    await logAudit({
+      action: "TENANT_SMS_QUOTA_UPDATED",
+      entityType: "tenant",
+      entityId: input.tenantId,
+      actorId: session.user.id,
+      tenantId: input.tenantId,
+      before: {
+        smsEnabled: existing.smsEnabled,
+        smsQuotaLimit: existing.smsQuotaLimit,
+        smsSentCount: existing.smsSentCount,
+      },
+      after: {
+        smsEnabled: updated.smsEnabled,
+        smsQuotaLimit: updated.smsQuotaLimit,
+        smsSentCount: updated.smsSentCount,
+      },
+    });
+
+    revalidatePath(`/platform/tenants/${input.tenantId}`);
+    revalidatePath("/platform/tenants");
+    revalidatePath("/app");
+
+    return {
+      success: true,
+      smsEnabled: updated.smsEnabled,
+      smsQuotaLimit: updated.smsQuotaLimit,
+      smsSentCount: updated.smsSentCount,
+    };
+  } catch (err: any) {
+    console.error("[UPDATE TENANT SMS QUOTA ERROR]:", err);
+    return {
+      success: false,
+      error: err?.message || "Failed to update SMS quota.",
+    };
+  }
+}
+
+export async function topUpTenantSmsQuotaAction(
+  tenantId: string,
+  addCredits: number
+): Promise<{
+  success: boolean;
+  smsQuotaLimit?: number;
+  smsSentCount?: number;
+  error?: string;
+}> {
+  const session = await requireSuperAdmin();
+  const cleanAdd = Math.max(1, Math.floor(Number(addCredits) || 0));
+
+  try {
+    const [updated] = await db
+      .update(schema.tenants)
+      .set({
+        smsEnabled: true,
+        smsQuotaLimit: sql`${schema.tenants.smsQuotaLimit} + ${cleanAdd}`,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.tenants.id, tenantId))
+      .returning({
+        smsQuotaLimit: schema.tenants.smsQuotaLimit,
+        smsSentCount: schema.tenants.smsSentCount,
+      });
+
+    if (!updated) {
+      return { success: false, error: "Clinic chamber not found." };
+    }
+
+    invalidateTenantSessions(tenantId);
+    invalidateSession();
+
+    await logAudit({
+      action: "TENANT_SMS_TOPPED_UP",
+      entityType: "tenant",
+      entityId: tenantId,
+      actorId: session.user.id,
+      tenantId,
+      after: {
+        addedCredits: cleanAdd,
+        smsQuotaLimit: updated.smsQuotaLimit,
+        smsSentCount: updated.smsSentCount,
+      },
+    });
+
+    revalidatePath(`/platform/tenants/${tenantId}`);
+    revalidatePath("/platform/tenants");
+    revalidatePath("/app");
+
+    return {
+      success: true,
+      smsQuotaLimit: updated.smsQuotaLimit,
+      smsSentCount: updated.smsSentCount,
+    };
+  } catch (err: any) {
+    console.error("[TOP UP TENANT SMS ERROR]:", err);
+    return {
+      success: false,
+      error: err?.message || "Failed to recharge SMS balance.",
     };
   }
 }
