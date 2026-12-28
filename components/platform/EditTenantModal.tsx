@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  AlertCircle,
   Building2,
+  CheckCircle2,
   Edit3,
   ExternalLink,
   Eye,
@@ -16,7 +18,10 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
-import { updateTenantDetailsAction } from "@/app/(platform)/platform/tenants/actions";
+import {
+  resetTenantAdminPasswordAction,
+  updateTenantDetailsAction,
+} from "@/app/(platform)/platform/tenants/actions";
 import { SPECIALTIES, getSpecialtyDefinition } from "@/lib/specialties";
 import { DoctorDegreesInput } from "@/components/ui/DoctorDegreesInput";
 
@@ -72,6 +77,8 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
   const [adminDoctorRegNo, setAdminDoctorRegNo] = useState(adminUser?.doctorRegNo || "");
   const [newPassword, setNewPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
+  const [isResettingPasswordOnly, setIsResettingPasswordOnly] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   const handleOpen = () => {
     setName(tenant.name);
@@ -93,7 +100,48 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
     setAdminDoctorRegNo(adminUser?.doctorRegNo || "");
     setNewPassword("");
     setShowNewPassword(false);
+    setModalError(null);
     setIsOpen(true);
+  };
+
+  const handleResetPasswordOnly = async () => {
+    if (!adminUser?.id) return;
+    const cleanPw = newPassword.trim();
+    if (cleanPw.length < 8) {
+      const msg = "New password must be at least 8 characters long.";
+      setModalError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setModalError(null);
+    setIsResettingPasswordOnly(true);
+    try {
+      const res = await resetTenantAdminPasswordAction({
+        tenantId: tenant.id,
+        adminUserId: adminUser.id,
+        newPassword: cleanPw,
+      });
+
+      if (!res.success) {
+        const msg = res.error || "Failed to reset administrator password.";
+        setModalError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      setNewPassword("");
+      toast.success(
+        `Password updated for ${adminUser.email}! They can sign in immediately.`
+      );
+      router.refresh();
+    } catch (err: any) {
+      const msg = err?.message || "Failed to reset password. Please refresh the page and try again.";
+      setModalError(msg);
+      toast.error(msg);
+    } finally {
+      setIsResettingPasswordOnly(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -121,6 +169,7 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
     }
 
     try {
+      setModalError(null);
       setIsSaving(true);
       const res = await updateTenantDetailsAction({
         tenantId: tenant.id,
@@ -144,7 +193,9 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
       });
 
       if (!res.success) {
-        toast.error(res.error || "Failed to update clinic details.");
+        const msg = res.error || "Failed to update clinic details.";
+        setModalError(msg);
+        toast.error(msg);
         return;
       }
 
@@ -152,7 +203,11 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
       setIsOpen(false);
       router.refresh();
     } catch (err: any) {
-      toast.error(err?.message || "An unexpected error occurred.");
+      const msg =
+        err?.message ||
+        "An unexpected error occurred. Please refresh the page and try again.";
+      setModalError(msg);
+      toast.error(msg);
     } finally {
       setIsSaving(false);
     }
@@ -200,6 +255,15 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
 
             {/* Scrollable Form Body */}
             <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-6 flex-1">
+              {modalError && (
+                <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold block">Could Not Save Changes</span>
+                    <span>{modalError}</span>
+                  </div>
+                </div>
+              )}
               {/* SECTION 1: Clinic Profile & Public URLs */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2 pb-2 border-b border-[#E4E4E7]">
@@ -466,32 +530,59 @@ export function EditTenantModal({ tenant, adminUser }: EditTenantModalProps) {
                       </>
                     )}
 
-                    <div className="sm:col-span-2 pt-1 border-t border-[#E4E4E7]">
-                      <label className="block text-xs font-semibold text-[#1C1C1E] mb-1 flex items-center gap-1.5">
+                    <div className="sm:col-span-2 pt-1 border-t border-[#E4E4E7] space-y-2">
+                      <label className="block text-xs font-semibold text-[#1C1C1E] flex items-center gap-1.5">
                         <KeyRound className="w-3.5 h-3.5 text-[#6B7280]" />
                         <span>Reset Admin Password (Optional)</span>
                       </label>
-                      <div className="relative">
-                        <input
-                          type={showNewPassword ? "text" : "password"}
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
-                          autoComplete="new-password"
-                          placeholder="Leave blank to keep unchanged (min 8 chars to change)"
-                          className="w-full pl-3 pr-9 py-2 rounded-xl border border-[#E4E4E7] bg-white text-xs font-mono focus:outline-none focus:border-[#2A5CAA]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowNewPassword((prev) => !prev)}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#1C1C1E] p-1 cursor-pointer"
-                          title={showNewPassword ? "Hide password" : "Show password"}
-                        >
-                          {showNewPassword ? (
-                            <EyeOff className="w-3.5 h-3.5" />
-                          ) : (
-                            <Eye className="w-3.5 h-3.5" />
-                          )}
-                        </button>
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <div className="relative flex-1">
+                          <input
+                            type={showNewPassword ? "text" : "password"}
+                            name="tenant_staff_temp_credential_reset"
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            autoComplete="off"
+                            data-1p-ignore="true"
+                            data-lpignore="true"
+                            data-form-type="other"
+                            placeholder="Enter new password (min 8 chars)"
+                            className="w-full pl-3 pr-9 py-2 rounded-xl border border-[#E4E4E7] bg-white text-xs font-mono focus:outline-none focus:border-[#2A5CAA]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowNewPassword((prev) => !prev)}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#1C1C1E] p-1 cursor-pointer"
+                            title={showNewPassword ? "Hide password" : "Show password"}
+                          >
+                            {showNewPassword ? (
+                              <EyeOff className="w-3.5 h-3.5" />
+                            ) : (
+                              <Eye className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
+
+                        {newPassword.trim().length > 0 && (
+                          <button
+                            type="button"
+                            disabled={isResettingPasswordOnly || isSaving}
+                            onClick={handleResetPasswordOnly}
+                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 shrink-0 shadow-2xs"
+                          >
+                            {isResettingPasswordOnly ? (
+                              <>
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                <span>Updating...</span>
+                              </>
+                            ) : (
+                              <>
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Update Password Now</span>
+                              </>
+                            )}
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>

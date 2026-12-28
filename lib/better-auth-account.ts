@@ -1,9 +1,9 @@
-import { and, eq } from "drizzle-orm";
-import { auth } from "@/lib/auth";
+import { and, eq, inArray } from "drizzle-orm";
+import { hashPassword } from "better-auth/crypto";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 
-type DbOrTx = Pick<typeof db, "select" | "update" | "insert">;
+type DbOrTx = Pick<typeof db, "select" | "update" | "insert" | "delete">;
 
 /**
  * Pure builder for Better Auth `credential` account updates.
@@ -43,19 +43,29 @@ export function buildNewCredentialAccountRow(params: {
 }
 
 /**
- * Hashes `plainPassword` using Better Auth's configured password context and
- * upserts the user's `credential` account while guaranteeing `accountId === userId`.
+ * Computes a Better Auth scrypt password hash outside of any database transaction.
+ */
+export async function hashBetterAuthPassword(plainPassword: string): Promise<string> {
+  return hashPassword(plainPassword);
+}
+
+/**
+ * Upserts the user's `credential` account while guaranteeing `accountId === userId`
+ * and cleaning up any duplicate `credential` rows for that user.
+ * Accepts an optional `preHashedPassword` so CPU-intensive scrypt hashing can run
+ * BEFORE opening a Neon database transaction.
  */
 export async function upsertCredentialPassword(
   executor: DbOrTx,
   userId: string,
   plainPassword: string,
-  now = new Date()
+  now = new Date(),
+  preHashedPassword?: string
 ) {
-  const ctx = await auth.$context;
-  const hashedPassword = await ctx.password.hash(plainPassword);
+  const hashedPassword =
+    preHashedPassword || (await hashPassword(plainPassword));
 
-  const [existingCredentialAccount] = await executor
+  const existingCredentialAccounts = await executor
     .select({ id: schema.accounts.id })
     .from(schema.accounts)
     .where(
@@ -63,10 +73,10 @@ export async function upsertCredentialPassword(
         eq(schema.accounts.userId, userId),
         eq(schema.accounts.providerId, "credential")
       )
-    )
-    .limit(1);
+    );
 
-  if (existingCredentialAccount) {
+  if (existingCredentialAccounts.length > 0) {
+    const primaryId = existingCredentialAccounts[0].id;
     await executor
       .update(schema.accounts)
       .set(
@@ -76,7 +86,15 @@ export async function upsertCredentialPassword(
           now,
         })
       )
-      .where(eq(schema.accounts.id, existingCredentialAccount.id));
+      .where(eq(schema.accounts.id, primaryId));
+
+    // Remove any accidental duplicate credential rows for the same user
+    if (existingCredentialAccounts.length > 1) {
+      const extraIds = existingCredentialAccounts.slice(1).map((r) => r.id);
+      await executor
+        .delete(schema.accounts)
+        .where(inArray(schema.accounts.id, extraIds));
+    }
   } else {
     await executor.insert(schema.accounts).values(
       buildNewCredentialAccountRow({
@@ -96,7 +114,7 @@ export async function ensureCredentialAccountIntegrity(
   userId: string,
   now = new Date()
 ) {
-  const [existingCredentialAccount] = await executor
+  const existingCredentialAccounts = await executor
     .select({
       id: schema.accounts.id,
       accountId: schema.accounts.accountId,
@@ -107,16 +125,17 @@ export async function ensureCredentialAccountIntegrity(
         eq(schema.accounts.userId, userId),
         eq(schema.accounts.providerId, "credential")
       )
-    )
-    .limit(1);
+    );
 
-  if (existingCredentialAccount && existingCredentialAccount.accountId !== userId) {
-    await executor
-      .update(schema.accounts)
-      .set({
-        accountId: userId,
-        updatedAt: now,
-      })
-      .where(eq(schema.accounts.id, existingCredentialAccount.id));
+  for (const row of existingCredentialAccounts) {
+    if (row.accountId !== userId) {
+      await executor
+        .update(schema.accounts)
+        .set({
+          accountId: userId,
+          updatedAt: now,
+        })
+        .where(eq(schema.accounts.id, row.id));
+    }
   }
 }

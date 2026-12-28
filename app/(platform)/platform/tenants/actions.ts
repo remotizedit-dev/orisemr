@@ -19,6 +19,7 @@ import * as schema from "@/db/schema";
 import { and, eq, ne, sql } from "drizzle-orm";
 import {
   ensureCredentialAccountIntegrity,
+  hashBetterAuthPassword,
   upsertCredentialPassword,
 } from "@/lib/better-auth-account";
 import { deleteCachePattern } from "@/lib/cache";
@@ -402,13 +403,16 @@ export async function updateTenantDetailsAction(input: UpdateTenantDetailsInput)
       }
     }
 
-    if (
-      input.newPassword &&
-      input.newPassword.trim().length > 0 &&
-      input.newPassword.trim().length < 8
-    ) {
+    const cleanNewPassword = (input.newPassword || "").trim();
+    if (cleanNewPassword.length > 0 && cleanNewPassword.length < 8) {
       return { success: false, error: "New password must be at least 8 characters long." };
     }
+
+    // Hash scrypt password BEFORE opening the Neon WebSocket transaction
+    const preHashedPassword =
+      cleanNewPassword.length >= 8
+        ? await hashBetterAuthPassword(cleanNewPassword)
+        : null;
 
     const now = new Date();
 
@@ -443,6 +447,8 @@ export async function updateTenantDetailsAction(input: UpdateTenantDetailsInput)
             : targetAdminUser.doctorDegrees;
         const doctorSpecialty = (input.adminDoctorSpecialty || "").trim() || null;
         const doctorRegNo = (input.adminDoctorRegNo || "").trim() || null;
+        const prevPrefs =
+          (targetAdminUser.preferences as Record<string, unknown> | null) || {};
 
         await tx
           .update(schema.users)
@@ -454,6 +460,13 @@ export async function updateTenantDetailsAction(input: UpdateTenantDetailsInput)
             doctorDegrees,
             doctorSpecialty,
             doctorRegNo,
+            ...(preHashedPassword
+              ? {
+                  status: "active",
+                  emailVerified: true,
+                  preferences: { ...prevPrefs, mustChangePassword: false },
+                }
+              : {}),
             updatedAt: now,
           })
           .where(eq(schema.users.id, targetAdminUser.id));
@@ -461,12 +474,13 @@ export async function updateTenantDetailsAction(input: UpdateTenantDetailsInput)
         // C. Update password in accounts table if new password specified.
         // Better Auth strictly requires `accountId === user.id` for `providerId === "credential"`
         // (never the email address). Also revoke stale sessions when password is reset.
-        if (input.newPassword && input.newPassword.trim().length >= 8) {
+        if (preHashedPassword) {
           await upsertCredentialPassword(
             tx,
             targetAdminUser.id,
-            input.newPassword.trim(),
-            now
+            cleanNewPassword,
+            now,
+            preHashedPassword
           );
           await tx
             .delete(schema.sessions)
@@ -526,6 +540,95 @@ export async function updateTenantDetailsAction(input: UpdateTenantDetailsInput)
   } catch (err: any) {
     console.error("[UPDATE TENANT DETAILS ERROR]:", err);
     return { success: false, error: err?.message || "Failed to update clinic details." };
+  }
+}
+
+export async function resetTenantAdminPasswordAction(input: {
+  tenantId: string;
+  adminUserId: string;
+  newPassword: string;
+}): Promise<{ success: boolean; error?: string }> {
+  const session = await requireSuperAdmin();
+  const cleanPassword = (input.newPassword || "").trim();
+
+  if (cleanPassword.length < 8) {
+    return {
+      success: false,
+      error: "New password must be at least 8 characters long.",
+    };
+  }
+
+  try {
+    const [targetUser] = await db
+      .select()
+      .from(schema.users)
+      .where(
+        and(
+          eq(schema.users.id, input.adminUserId),
+          eq(schema.users.tenantId, input.tenantId)
+        )
+      )
+      .limit(1);
+
+    if (!targetUser) {
+      return {
+        success: false,
+        error: "Administrator user not found for this clinic.",
+      };
+    }
+
+    const preHashedPassword = await hashBetterAuthPassword(cleanPassword);
+    const now = new Date();
+    const prevPrefs =
+      (targetUser.preferences as Record<string, unknown> | null) || {};
+
+    await db.transaction(async (tx) => {
+      await upsertCredentialPassword(
+        tx,
+        targetUser.id,
+        cleanPassword,
+        now,
+        preHashedPassword
+      );
+
+      await tx
+        .update(schema.users)
+        .set({
+          status: "active",
+          emailVerified: true,
+          preferences: { ...prevPrefs, mustChangePassword: false },
+          updatedAt: now,
+        })
+        .where(eq(schema.users.id, targetUser.id));
+
+      await tx
+        .delete(schema.sessions)
+        .where(eq(schema.sessions.userId, targetUser.id));
+    });
+
+    invalidateTenantSessions(input.tenantId);
+    invalidateSession();
+
+    await logAudit({
+      action: "TENANT_ADMIN_PASSWORD_RESET",
+      entityType: "user",
+      entityId: null,
+      actorId: session.user.id,
+      tenantId: input.tenantId,
+      after: {
+        adminUserId: targetUser.id,
+        adminEmail: targetUser.email,
+      },
+    });
+
+    revalidatePath(`/platform/tenants/${input.tenantId}`);
+    return { success: true };
+  } catch (err: any) {
+    console.error("[RESET TENANT ADMIN PASSWORD ERROR]:", err);
+    return {
+      success: false,
+      error: err?.message || "Failed to reset administrator password.",
+    };
   }
 }
 

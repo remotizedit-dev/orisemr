@@ -13,10 +13,10 @@ export function generateTempPassword(length = 12): string {
   return `${out}!`;
 }
 
-/** Returns an error message, or null if the temporary password is acceptable. */
+/** Returns an error message, or null if the password is acceptable (min 8 chars, matching Better Auth). */
 export function tempPasswordProblem(password: string | null | undefined): string | null {
   const pw = (password || "").trim();
-  if (pw.length < 10) return "Temporary password must be at least 10 characters.";
-  if (KNOWN_DEFAULTS.has(pw)) return "This default password is not allowed. Use a unique temporary password.";
+  if (pw.length < 8) return "Password must be at least 8 characters long.";
+  if (KNOWN_DEFAULTS.has(pw)) return "This default password is not allowed. Use a unique password.";
   return null;
 }

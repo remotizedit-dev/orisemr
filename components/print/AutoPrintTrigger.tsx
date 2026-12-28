@@ -9,12 +9,14 @@ interface AutoPrintTriggerProps {
   patientId?: string;
   customBackUrl?: string;
   autoPrint?: boolean;
+  showQueue?: boolean;
 }
 
 export function AutoPrintTrigger({
   patientId,
   customBackUrl,
   autoPrint = true,
+  showQueue = true,
 }: AutoPrintTriggerProps) {
   const router = useRouter();
 
@@ -46,13 +48,15 @@ export function AutoPrintTrigger({
           <span>Go Back</span>
         </button>
 
-        <Link
-          href="/app/queue"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2A5CAA] hover:bg-[#1E4282] text-xs font-semibold text-white transition"
-        >
-          <Armchair className="w-3.5 h-3.5" />
-          <span>Return to Queue</span>
-        </Link>
+        {showQueue && (
+          <Link
+            href="/app/queue"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2A5CAA] hover:bg-[#1E4282] text-xs font-semibold text-white transition"
+          >
+            <Armchair className="w-3.5 h-3.5" />
+            <span>Return to Queue</span>
+          </Link>
+        )}
 
         {patientId && (
           <Link

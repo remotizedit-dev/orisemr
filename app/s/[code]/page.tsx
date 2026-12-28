@@ -65,7 +65,7 @@ export default async function ShortPreviewRedirectPage({
       `/print/prescription/${link.targetId}`,
       3600
     );
-    redirect(signedRxUrl);
+    redirect(`${signedRxUrl}&view=pdf`);
   }
 
   if (link.targetType === "invoice") {
@@ -73,7 +73,7 @@ export default async function ShortPreviewRedirectPage({
       `/print/invoice/${link.targetId}`,
       3600
     );
-    redirect(signedInvUrl);
+    redirect(`${signedInvUrl}&view=pdf`);
   }
 
   if (link.targetType === "appointment") {

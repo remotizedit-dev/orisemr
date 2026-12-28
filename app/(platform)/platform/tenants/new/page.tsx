@@ -739,7 +739,7 @@ export default function NewTenantPage() {
                 name="adminPassword"
                 value={adminPassword}
                 onChange={(e) => setAdminPassword(e.target.value)}
-                minLength={10}
+                minLength={8}
                 required
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] bg-white text-sm font-mono focus:outline-none focus:border-[#2A5CAA]"
               />
